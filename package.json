@@ -1,0 +1,21 @@
+{
+  "name": "yoop",
+  "version": "0.1.0",
+  "description": "Yoop (YarnLoop) — 独立终端写作 Agent，底层由 Pi SDK 提供 Agent 能力",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "yoop": "./bin/yoop.mjs"
+  },
+  "scripts": {
+    "start": "node ./bin/yoop.mjs",
+    "typecheck": "tsc --noEmit",
+    "check:arch": "node ./scripts/check-arch.mjs",
+    "build": "tsc",
+    "test": "node --test ./test/*.test.mjs",
+    "verify": "npm run typecheck && npm run check:arch && npm run build && npm test"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

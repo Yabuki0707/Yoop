@@ -1,0 +1,107 @@
+import fs from "node:fs";
+import path from "node:path";
+import { PROJECT_DIR_NAME, ensureDir, readJsonSafe, writeJsonAtomic, recordRecentProject } from "./paths.mjs";
+
+export const DEFAULT_THEME_TEMPLATE = `# 主题提示词
+
+## 题材与基调
+- 题材类型：
+- 情绪与氛围底色：
+- 目标读者阅读体感：
+
+## 核心矛盾
+- 这一作品到底在写什么冲突：
+
+## 本作特有规矩
+- 世界观/时代语域/称谓红线：
+- 叙述视角默认值：
+`;
+
+export function getProjectConfigDir(projectRoot) {
+	return path.join(path.resolve(projectRoot), PROJECT_DIR_NAME);
+}
+
+export function getProjectConfigFile(projectRoot) {
+	return path.join(getProjectConfigDir(projectRoot), "config.json");
+}
+
+export function getProjectThemeFile(projectRoot) {
+	return path.join(getProjectConfigDir(projectRoot), "theme.md");
+}
+
+export function isYoopProject(dir) {
+	if (!dir) return false;
+	return fs.existsSync(getProjectConfigDir(dir));
+}
+
+export function findYoopProjectUpward(startDir) {
+	let cur = path.resolve(startDir);
+	while (true) {
+		if (isYoopProject(cur)) return cur;
+		const parent = path.dirname(cur);
+		if (parent === cur) return null;
+		cur = parent;
+	}
+}
+
+export function initYoopProject(projectRoot, options = {}) {
+	const abs = path.resolve(projectRoot);
+	const metaDir = getProjectConfigDir(abs);
+	ensureDir(abs);
+	ensureDir(metaDir);
+
+	const configFile = getProjectConfigFile(abs);
+	const existing = readJsonSafe(configFile, null);
+	const config = existing ?? {
+		name: options.name || path.basename(abs),
+		createdAt: new Date().toISOString(),
+		permission: options.permission || "ask",
+		mainPrompt: options.mainPrompt || null,
+		modules: Array.isArray(options.modules) ? options.modules : null,
+	};
+	writeJsonAtomic(configFile, config);
+
+	const themeFile = getProjectThemeFile(abs);
+	if (!fs.existsSync(themeFile)) {
+		fs.writeFileSync(themeFile, options.themeContent ?? DEFAULT_THEME_TEMPLATE, "utf8");
+	}
+
+	recordRecentProject(abs);
+	return { root: abs, metaDir, configFile, themeFile, config };
+}
+
+export function loadProject(projectRoot) {
+	const abs = path.resolve(projectRoot);
+	if (!isYoopProject(abs)) {
+		return null;
+	}
+	const metaDir = getProjectConfigDir(abs);
+	const configFile = getProjectConfigFile(abs);
+	const themeFile = getProjectThemeFile(abs);
+	const config = readJsonSafe(configFile, {
+		name: path.basename(abs),
+		permission: "ask",
+		mainPrompt: null,
+		modules: null,
+	});
+	const theme = fs.existsSync(themeFile) ? fs.readFileSync(themeFile, "utf8") : "";
+	recordRecentProject(abs);
+	return { root: abs, metaDir, configFile, themeFile, config, theme };
+}
+
+export function saveProjectConfig(projectRoot, config) {
+	writeJsonAtomic(getProjectConfigFile(projectRoot), config);
+}
+
+export function saveProjectTheme(projectRoot, content) {
+	const themeFile = getProjectThemeFile(projectRoot);
+	ensureDir(path.dirname(themeFile));
+	fs.writeFileSync(themeFile, content, "utf8");
+}
+
+export function isPathInside(targetPath, rootDir) {
+	const absTarget = path.resolve(targetPath);
+	const absRoot = path.resolve(rootDir);
+	const rel = path.relative(absRoot, absTarget);
+	return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+}
