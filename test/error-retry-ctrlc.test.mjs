@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { CtrlCGuard } = await import("../dist/ui/ctrl-c.js");
+const { bindAppShortcuts } = await import("../dist/ui/ctrl-c.js");
 const { classifyProviderError, SessionStreamController } = await import("../dist/ui/session-events.js");
 const { retryLastTurn } = await import("../dist/agent/retry.js");
 
@@ -43,14 +43,41 @@ function makeFakeTui() {
 	return { added, transcript, tuiLib, tui, toolCards };
 }
 
-test("CtrlCGuard aborts only when busy or subagents running, and never quits or clears editor when idle", () => {
-	const g = new CtrlCGuard();
-	assert.equal(g.handle({ isBusy: true, hasRunningSubagents: false }), "abort");
-	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: true }), "abort");
-	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: false }), "noop");
-	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: false }), "noop");
-	g.reset();
-	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: false }), "noop");
+test("bindAppShortcuts ignores Ctrl+C completely; Esc aborts when busy and Ctrl+Q quits", () => {
+	let listener = null;
+	let aborts = 0;
+	let quits = 0;
+	let busy = true;
+	const tuiLib = {
+		Key: { escape: "\x1b", ctrl: (k) => (k === "c" ? "\x03" : k === "q" ? "\x11" : k === "d" ? "\x04" : "\x0f") },
+		matchesKey: (data, key) => data === key,
+	};
+	const tui = { addInputListener: (fn) => { listener = fn; return () => {}; } };
+	bindAppShortcuts(tuiLib, tui, {
+		hasActiveOverlay: () => false,
+		isBusy: () => busy,
+		hasRunningSubagents: () => false,
+		getEditor: () => ({ getText: () => "" }),
+		onAbort: () => { aborts++; },
+		onToggleTools: () => {},
+		onQuit: () => { quits++; },
+	});
+
+	// Ctrl+C must NEVER consume, abort, or quit in any state
+	assert.equal(listener("\x03"), undefined);
+	assert.equal(aborts, 0);
+	assert.equal(quits, 0);
+	busy = false;
+	assert.equal(listener("\x03"), undefined);
+	assert.equal(aborts, 0);
+	assert.equal(quits, 0);
+
+	// Esc aborts when busy, Ctrl+Q quits
+	busy = true;
+	assert.deepEqual(listener("\x1b"), { consume: true });
+	assert.equal(aborts, 1);
+	assert.deepEqual(listener("\x11"), { consume: true });
+	assert.equal(quits, 1);
 });
 
 test("classifyProviderError detects content filter, auth, rate limit, and network errors", () => {

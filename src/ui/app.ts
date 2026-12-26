@@ -213,10 +213,6 @@ export class YoopApp {
 			isBusy: () => this.isBusy,
 			hasRunningSubagents: () => this.subagentManager.hasRunning(),
 			getEditor: () => this.editor,
-			getStatusText: () => this.statusText,
-			setStatusText: (text) => {
-				this.statusText = text;
-			},
 			onAbort: () => {
 				this.subagentManager.abortAll();
 				this.agentHandle?.session.abortRetry?.();
