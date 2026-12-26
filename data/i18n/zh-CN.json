@@ -14,6 +14,7 @@
   "cmd_project": "切换 / 新建项目",
   "cmd_setting": "设置",
   "cmd_new": "新会话",
+  "cmd_retry": "重试上次请求",
   "cmd_help": "帮助",
   "cmd_quit": "退出",
   "selectProject": "选择项目",

@@ -13,6 +13,7 @@ export const SLASH_COMMANDS = [
 	"agents",
 	"project",
 	"setting",
+	"retry",
 	"new",
 	"help",
 	"quit",
@@ -25,6 +26,7 @@ export function buildSlashAutocompleteItems(t: (key: string) => string): Array<{
 export interface CommandHandlers {
 	onQuit: () => void;
 	onRestartProject: () => Promise<void>;
+	onRetry: () => Promise<void>;
 }
 
 export async function dispatchSlashCommand(
@@ -54,6 +56,7 @@ export async function dispatchSlashCommand(
 		return;
 	}
 	if (cmd === "setting" || cmd === "settings") return await runSettingMenu(ctx);
+	if (cmd === "retry") return await handlers.onRetry();
 	if (cmd === "new") return await handlers.onRestartProject();
 
 	ctx.appendNotice(`${ctx.t("unknownCmd")}：/${cmd}`, "warn");

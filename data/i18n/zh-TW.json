@@ -14,6 +14,7 @@
   "cmd_project": "切換 / 新建專案",
   "cmd_setting": "設定",
   "cmd_new": "新對話",
+  "cmd_retry": "重試上次請求",
   "cmd_help": "說明",
   "cmd_quit": "離開",
   "selectProject": "選擇專案",

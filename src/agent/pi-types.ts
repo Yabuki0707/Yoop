@@ -53,16 +53,38 @@ export interface PiSessionEvent {
 	args?: Record<string, unknown> | undefined;
 	isError?: boolean | undefined;
 	result?: PiToolResult | string | undefined;
-	message?: { role?: string | undefined } | undefined;
+	message?: {
+		role?: string | undefined;
+		stopReason?: string | undefined;
+		errorMessage?: string | undefined;
+	} | undefined;
 	assistantMessageEvent?: { type?: string | undefined; delta?: string | undefined } | undefined;
+	attempt?: number | undefined;
+	maxAttempts?: number | undefined;
+	delayMs?: number | undefined;
+	errorMessage?: string | undefined;
+	success?: boolean | undefined;
+	finalError?: string | undefined;
+	willRetry?: boolean | undefined;
+	aborted?: boolean | undefined;
+}
+
+export interface PiAgentLike {
+	state?: {
+		messages?: ReadonlyArray<{ role?: string | undefined; stopReason?: string | undefined }> | undefined;
+	} | undefined;
+	replaceMessages?(messages: unknown[]): void;
+	continue?(): Promise<void>;
 }
 
 export interface PiAgentSession {
 	model?: ModelRef | undefined;
 	thinkingLevel?: ThinkingLevel | undefined;
+	agent?: PiAgentLike | undefined;
 	subscribe(listener: (event: PiSessionEvent) => void): void;
 	prompt(text: string): Promise<void>;
 	abort(): Promise<void> | void;
+	abortRetry?(): void;
 	dispose(): void;
 	setModel(model: ModelRef): Promise<void>;
 	setThinkingLevel(level: ThinkingLevel): void;

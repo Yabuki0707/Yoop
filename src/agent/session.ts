@@ -182,7 +182,7 @@ export async function createYoopSession(options: CreateYoopSessionOptions): Prom
 
 	const settingsManager = pi.SettingsManager.inMemory({
 		compaction: { enabled: true },
-		retry: { enabled: true, maxRetries: 2 },
+		retry: { enabled: true, maxRetries: 3 },
 	});
 
 	const sessionManager = pi.SessionManager.create(options.project.root, projectSessionDir);

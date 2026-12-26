@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadTui, type PiContainer, type PiEditor, type PiModelRuntime, type PiTuiAltScreen, type PiTuiModule } from "../agent/pi-bridge.js";
+import { retryLastTurn } from "../agent/retry.js";
 import { createYoopModelRuntime, createYoopSession, pickInitialModel, type YoopSessionHandle } from "../agent/session.js";
 import { SubagentManager } from "../agent/subagents.js";
 import { t } from "../core/i18n.js";
@@ -11,6 +12,7 @@ import { ensureDefaultPromptFiles, getModelSizeHint } from "../core/prompts.js";
 import type { GlobalSettings, LanguageCode, LoadedProject, ModelRef, PermissionState, PermissionTier, PromptState } from "../core/types.js";
 import { createYoopAskUiHandler } from "./ask/runner.js";
 import { buildSlashAutocompleteItems, dispatchSlashCommand } from "./commands.js";
+import { bindAppShortcuts } from "./ctrl-c.js";
 import { buildMainLayout, makeScrollToEndIndicator, renderHeaderBanner } from "./layout.js";
 import { pickOrCreateProject } from "./menus/project-menu.js";
 import type { MenuContext } from "./menus/types.js";
@@ -38,6 +40,7 @@ export class YoopApp {
 	private isRunning = false;
 	private isBusy = false;
 	private statusText = "";
+	private lastUserPrompt: string | null = null;
 	private headerBox: PiContainer | null = null;
 	private transcript: PiContainer | null = null;
 	private editor: PiEditor | null = null;
@@ -180,6 +183,7 @@ export class YoopApp {
 			(text) => {
 				this.statusText = text;
 			},
+			(msg, level) => this.appendNotice(msg, level),
 		);
 
 		this.bindGlobalShortcuts(tuiLib, tui);
@@ -204,27 +208,23 @@ export class YoopApp {
 	}
 
 	private bindGlobalShortcuts(tuiLib: PiTuiModule, tui: PiTuiAltScreen): void {
-		tui.addInputListener((data) => {
-			if (this.overlays?.hasActiveOverlay()) return undefined;
-			if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("c"))) {
-				if ((this.isBusy && this.agentHandle) || this.subagentManager.hasRunning()) {
-					this.subagentManager.abortAll();
-					if (this.agentHandle) void this.agentHandle.session.abort();
-					this.appendNotice(this.t("interrupted"), "warn");
-					return { consume: true };
-				}
-				this.quit();
-				return { consume: true };
-			}
-			if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("d")) && this.editor?.getText() === "") {
-				this.quit();
-				return { consume: true };
-			}
-			if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("o"))) {
-				this.toolCards?.toggleExpandedAll();
-				return { consume: true };
-			}
-			return undefined;
+		bindAppShortcuts(tuiLib, tui, {
+			hasActiveOverlay: () => Boolean(this.overlays?.hasActiveOverlay()),
+			isBusy: () => this.isBusy,
+			hasRunningSubagents: () => this.subagentManager.hasRunning(),
+			getEditor: () => this.editor,
+			getStatusText: () => this.statusText,
+			setStatusText: (text) => {
+				this.statusText = text;
+			},
+			onAbort: () => {
+				this.subagentManager.abortAll();
+				this.agentHandle?.session.abortRetry?.();
+				if (this.agentHandle) void this.agentHandle.session.abort();
+				this.appendNotice(this.t("interrupted"), "warn");
+			},
+			onToggleTools: () => this.toolCards?.toggleExpandedAll(),
+			onQuit: () => this.quit(),
 		});
 	}
 
@@ -312,6 +312,32 @@ export class YoopApp {
 		this.tui?.requestRender();
 	}
 
+	private async runBusy(task: () => Promise<void>): Promise<void> {
+		this.isBusy = true;
+		this.tui?.requestRender();
+		try {
+			await task();
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : String(err);
+			this.streamController?.renderErrorCard(msg);
+		} finally {
+			this.isBusy = false;
+			this.statusText = "";
+			this.streamController?.reset();
+			this.tui?.requestRender();
+		}
+	}
+
+	private async handleRetry(): Promise<void> {
+		if (this.isBusy) return this.appendNotice(this.t("generating"), "warn");
+		if (!this.agentHandle) return this.appendNotice(this.t("modelNotReady"), "err");
+		this.statusText = "重试中…";
+		await this.runBusy(async () => {
+			const res = await retryLastTurn(this.agentHandle!.session, this.lastUserPrompt);
+			if (!res.ok) this.appendNotice(res.reason ?? "无可重试的请求", "warn");
+		});
+	}
+
 	private async handleSubmit(rawText: string): Promise<void> {
 		const text = rawText.trim();
 		if (!text) return;
@@ -321,26 +347,17 @@ export class YoopApp {
 				onRestartProject: async () => {
 					if (this.project) await this.startSessionForProject(this.project);
 				},
+				onRetry: () => this.handleRetry(),
 			});
 			return;
 		}
 		if (this.isBusy) return this.appendNotice(this.t("generating"), "warn");
 		if (!this.agentHandle) return this.appendNotice(this.t("modelNotReady"), "err");
 
+		this.lastUserPrompt = text;
 		this.editor?.addToHistory(text);
 		this.appendUserMessage(text);
-		this.isBusy = true;
-		this.tui?.requestRender();
-		try {
-			await this.agentHandle.session.prompt(text);
-		} catch (err) {
-			this.appendNotice(`${this.t("error")}：${err instanceof Error ? err.message : String(err)}`, "err");
-		} finally {
-			this.isBusy = false;
-			this.statusText = "";
-			this.streamController?.reset();
-			this.tui?.requestRender();
-		}
+		await this.runBusy(() => this.agentHandle!.session.prompt(text));
 	}
 
 	quit(): void {

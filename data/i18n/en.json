@@ -14,6 +14,7 @@
   "cmd_project": "Switch / new project",
   "cmd_setting": "Settings",
   "cmd_new": "New session",
+  "cmd_retry": "Retry last turn",
   "cmd_help": "Help",
   "cmd_quit": "Quit",
   "selectProject": "Select project",
