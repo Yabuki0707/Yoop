@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { PiComponent, PiTuiModule } from "../agent/pi-bridge.js";
+import { formatContextUsage, type ContextUsageLike } from "../core/compaction.js";
 import { getPermissionMeta } from "../core/permissions.js";
 import { listMainPrompts } from "../core/prompts.js";
 import type { LoadedProject, ModelRef, PermissionTier, PromptState } from "../core/types.js";
@@ -11,6 +12,7 @@ export interface StatusBarState {
 	promptState: PromptState;
 	model: ModelRef | undefined;
 	thinkingLevel: string;
+	contextUsage?: ContextUsageLike | undefined;
 	statusText: string;
 	isBusy: boolean;
 	t: (key: string) => string;
@@ -37,6 +39,12 @@ export function createStatusBarComponent(
 			const rightParts: string[] = [];
 			if (s.statusText) rightParts.push(c.warn(s.statusText));
 			else if (s.isBusy) rightParts.push(c.brandBold(s.t("busy")));
+
+			const usage = formatContextUsage(s.contextUsage);
+			if (usage) {
+				const usageColor = usage.level === "danger" ? c.err : usage.level === "warn" ? c.warn : c.muted;
+				rightParts.push(usageColor(usage.text));
+			}
 			rightParts.push(c.accent(`${modelLabel}${s.thinkingLevel ? `·${s.thinkingLevel}` : ""}`));
 			const rightStr = s.project ? rightParts.join(c.subtle("  ")) : c.subtle(s.t("escQuit"));
 

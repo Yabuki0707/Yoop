@@ -98,7 +98,9 @@ export interface CreateYoopSessionOptions {
 	onBanWordsWarning?: ((ev: BanWordsWarningEvent) => void) | undefined;
 	modelRuntime: PiModelRuntime;
 	model: ModelRef | undefined;
+	resolveSubagentModel?: ((requestedModel?: string) => { model: ModelRef | undefined; warning?: string | undefined }) | undefined;
 	thinkingLevel: ThinkingLevel;
+	sessionFile?: string | undefined;
 }
 
 export interface YoopSessionHandle {
@@ -157,6 +159,7 @@ export async function createYoopSession(options: CreateYoopSessionOptions): Prom
 			onConfirmWrite: options.onConfirmWrite,
 			modelRuntime: options.modelRuntime,
 			getModel: () => sessionRef?.model ?? options.model,
+			resolveModel: options.resolveSubagentModel,
 			getThinkingLevel: () => sessionRef?.thinkingLevel ?? options.thinkingLevel,
 			fingerprintStore,
 		});
@@ -185,7 +188,9 @@ export async function createYoopSession(options: CreateYoopSessionOptions): Prom
 		retry: { enabled: true, maxRetries: 3 },
 	});
 
-	const sessionManager = pi.SessionManager.create(options.project.root, projectSessionDir);
+	const sessionManager = options.sessionFile
+		? pi.SessionManager.open(options.sessionFile, projectSessionDir)
+		: pi.SessionManager.create(options.project.root, projectSessionDir);
 
 	const registeredTools = ["read", "ls", "find", "grep", "write", "edit", "bash"];
 	if (options.subagentManager) registeredTools.push("subagent");

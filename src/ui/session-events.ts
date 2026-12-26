@@ -39,6 +39,7 @@ export class SessionStreamController {
 		private readonly setStatusText: (text: string) => void,
 		private readonly onNotice?: (msg: string, level?: "info" | "ok" | "warn" | "err") => void,
 		private readonly onTurnError?: (errorMessage: string) => void,
+		private readonly hasFallbackModel?: () => boolean,
 	) {}
 
 	reset(): void {
@@ -55,7 +56,10 @@ export class SessionStreamController {
 			c.toolError(clean),
 		];
 		if (hint) lines.push(c.warn(hint));
-		lines.push(c.subtle("输入 /retry 重试 · /model 切换模型后重试"));
+		const retryHint = this.hasFallbackModel?.()
+			? "输入 /retry 重试 · /retry fallback 用备用模型接力 · /model 切换模型"
+			: "输入 /retry 重试 · /model 切换模型后重试";
+		lines.push(c.subtle(retryHint));
 
 		const box = new this.tuiLib.Box(1, 0, toolErrorBg);
 		box.addChild(new this.tuiLib.Text(lines.join("\n"), 0, 0));

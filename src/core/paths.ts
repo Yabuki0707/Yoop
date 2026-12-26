@@ -79,6 +79,10 @@ export function loadGlobalSettings(): GlobalSettings {
 		defaultPermission: "ask",
 		defaultProvider: undefined,
 		defaultModel: undefined,
+		subagentProvider: undefined,
+		subagentModel: undefined,
+		fallbackProvider: undefined,
+		fallbackModel: undefined,
 		defaultThinkingLevel: "medium",
 		externalEditor: process.env.EDITOR || (process.platform === "win32" ? "notepad" : "vi"),
 	};

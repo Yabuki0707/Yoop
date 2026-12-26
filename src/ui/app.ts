@@ -1,26 +1,38 @@
-import fs from "node:fs";
 import path from "node:path";
 import { loadTui, type PiContainer, type PiEditor, type PiModelRuntime, type PiTuiAltScreen, type PiTuiModule } from "../agent/pi-bridge.js";
-import { retryLastTurn } from "../agent/retry.js";
-import { createYoopModelRuntime, createYoopSession, pickInitialModel, type YoopSessionHandle } from "../agent/session.js";
+import { extractTranscriptMessages } from "../agent/session-history.js";
+import { createYoopModelRuntime, pickInitialModel, type YoopSessionHandle } from "../agent/session.js";
 import { SubagentManager } from "../agent/subagents.js";
 import { t } from "../core/i18n.js";
+import { resolveFallbackModel } from "../core/model-slots.js";
 import { loadGlobalSettings } from "../core/paths.js";
 import { getPermissionMeta } from "../core/permissions.js";
 import { initYoopProject, isYoopProject, loadProject } from "../core/project.js";
 import { ensureDefaultPromptFiles, getModelSizeHint } from "../core/prompts.js";
 import type { GlobalSettings, LanguageCode, LoadedProject, ModelRef, PermissionState, PermissionTier, PromptState } from "../core/types.js";
-import { createYoopAskUiHandler } from "./ask/runner.js";
 import { buildSlashAutocompleteItems, dispatchSlashCommand } from "./commands.js";
 import { bindAppShortcuts } from "./ctrl-c.js";
-import { buildMainLayout, makeScrollToEndIndicator, renderHeaderBanner } from "./layout.js";
+import {
+	appendUserMessageToTranscript,
+	buildMainLayout,
+	makeScrollToEndIndicator,
+	renderHeaderBanner,
+	replayTranscriptEntries,
+} from "./layout.js";
 import { pickOrCreateProject } from "./menus/project-menu.js";
 import type { MenuContext } from "./menus/types.js";
 import { OverlayManager } from "./overlays.js";
+import {
+	executeCompactAction,
+	executeRetryAction,
+	openConfiguredYoopSession,
+	readEffectivePromptState,
+	replaySessionAfterBranch,
+} from "./session-actions.js";
 import { SessionStreamController } from "./session-events.js";
 import { createStatusBarComponent } from "./status-bar.js";
 import { SubagentPanelRenderer } from "./subagent-panel.js";
-import { c, createMarkdownTheme, userMessageBg } from "./theme.js";
+import { c } from "./theme.js";
 import { ToolCardController } from "./tool-cards.js";
 
 function setTerminalTitle(title: string): void {
@@ -78,22 +90,7 @@ export class YoopApp {
 	}
 
 	private getEffectivePromptState(): PromptState {
-		const mainPromptId = this.project?.config.mainPrompt ?? this.globalSettings.defaultMainPrompt;
-		const moduleIds = Array.isArray(this.project?.config.modules)
-			? this.project.config.modules
-			: this.globalSettings.defaultModules;
-		const moduleOptions = this.project?.config.moduleOptions ?? {};
-		const themeText =
-			this.project?.themeFile && fs.existsSync(this.project.themeFile)
-				? fs.readFileSync(this.project.themeFile, "utf8")
-				: "";
-		return {
-			mainPromptId,
-			moduleIds,
-			moduleOptions,
-			defaultCotLanguage: this.globalSettings.defaultCotLanguage,
-			themeText,
-		};
+		return readEffectivePromptState(this.project, this.globalSettings);
 	}
 
 	private getEffectivePermissionState(): PermissionState {
@@ -107,15 +104,11 @@ export class YoopApp {
 			globalSettings: this.globalSettings,
 			subagentManager: this.subagentManager,
 			getProject: () => this.project,
-			setProject: (p) => {
-				this.project = p;
-			},
+			setProject: (p) => { this.project = p; },
 			getAgentHandle: () => this.agentHandle,
 			getModelRuntime: () => this.modelRuntime,
 			getAvailableModels: () => this.availableModels,
-			setAvailableModels: (models) => {
-				this.availableModels = models;
-			},
+			setAvailableModels: (models) => { this.availableModels = models; },
 			getLang: () => this.getLang(),
 			t: (key) => this.t(key),
 			permLabel: (tier) => this.permLabel(tier),
@@ -147,6 +140,7 @@ export class YoopApp {
 			promptState: this.getEffectivePromptState(),
 			model: this.agentHandle?.session.model,
 			thinkingLevel: this.agentHandle?.session.thinkingLevel ?? "",
+			contextUsage: this.agentHandle?.session.getContextUsage?.(),
 			statusText: this.statusText,
 			isBusy: this.isBusy,
 			t: (key) => this.t(key),
@@ -180,10 +174,10 @@ export class YoopApp {
 			this.transcript,
 			this.toolCards,
 			(k) => this.t(k),
-			(text) => {
-				this.statusText = text;
-			},
+			(text) => { this.statusText = text; },
 			(msg, level) => this.appendNotice(msg, level),
+			undefined,
+			() => Boolean(resolveFallbackModel(this.availableModels, this.globalSettings)),
 		);
 
 		this.bindGlobalShortcuts(tuiLib, tui);
@@ -236,18 +230,6 @@ export class YoopApp {
 		this.tui.requestRender();
 	}
 
-	private appendUserMessage(text: string): void {
-		if (!this.transcript || !this.tuiLib || !this.tui) return;
-		this.transcript.addChild(new this.tuiLib.Spacer(1));
-		this.transcript.addChild(
-			new this.tuiLib.Markdown(text, 1, 1, createMarkdownTheme(), {
-				color: (s) => c.userText(s),
-				bgColor: userMessageBg,
-			}),
-		);
-		this.tui.requestRender();
-	}
-
 	private async ensureProjectBound(): Promise<boolean> {
 		if (this.initialProjectArg) {
 			const target = path.resolve(this.initialProjectArg);
@@ -260,7 +242,7 @@ export class YoopApp {
 		return await pickOrCreateProject(this.buildMenuContext(), { mandatory: true });
 	}
 
-	private async startSessionForProject(project: LoadedProject): Promise<void> {
+	private async startSessionForProject(project: LoadedProject, sessionFile?: string): Promise<void> {
 		if (this.agentHandle) {
 			this.agentHandle.session.dispose();
 			this.agentHandle = null;
@@ -274,35 +256,35 @@ export class YoopApp {
 		if (!model) this.appendNotice(this.t("noModelsFound"), "err");
 
 		if (this.modelRuntime && this.overlays) {
-			const askUiHandler = this.tuiLib && this.tui
-				? createYoopAskUiHandler(this.overlays, this.tuiLib, this.tui, () => this.getLang())
-				: undefined;
-			this.agentHandle = await createYoopSession({
+			this.agentHandle = await openConfiguredYoopSession({
 				project,
-				getPromptState: () => this.getEffectivePromptState(),
-				getPermissionState: () => this.getEffectivePermissionState(),
-				onConfirmWrite: async ({ toolName, summary }) => {
-					const title = toolName.toLowerCase() === "bash" ? "允许执行" : this.t("allowEdit");
-					return await this.overlays!.confirmDialog(title, summary);
-				},
-				subagentManager: this.subagentManager,
-				askUiHandler,
-				onFingerprintEvent: ({ type, path: filePath }) => {
-					const label = type === "STALE" ? this.t("staleWarn") : this.t("unreadWarn");
-					this.appendNotice(`[${label}] ${path.basename(filePath)} — ${this.t("rereadHint")}`, "warn");
-				},
-				onBanWordsWarning: ({ path: filePath, hits }) => {
-					this.appendNotice(`[${this.t("banWordWarnNotice")}] ${path.basename(filePath)}: ${hits.join("、")}`, "warn");
-				},
+				sessionFile,
 				modelRuntime: this.modelRuntime,
 				model,
-				thinkingLevel: this.globalSettings.defaultThinkingLevel,
+				getAvailableModels: () => this.availableModels,
+				globalSettings: this.globalSettings,
+				subagentManager: this.subagentManager,
+				overlays: this.overlays,
+				tuiLib: this.tuiLib,
+				tui: this.tui,
+				getLang: () => this.getLang(),
+				t: (k) => this.t(k),
+				getPromptState: () => this.getEffectivePromptState(),
+				getPermissionState: () => this.getEffectivePermissionState(),
+				getCurrentMainModel: () => this.agentHandle?.session.model,
+				appendNotice: (m, l) => this.appendNotice(m, l),
 			});
 			this.agentHandle.session.subscribe((event) => this.streamController?.handleEvent(event));
 		}
 
 		setTerminalTitle(`Yoop · ${project.config.name || path.basename(project.root)}`);
 		this.appendNotice(`${project.config.name || path.basename(project.root)}  ${c.subtle(project.root)}`, "ok");
+
+		if (sessionFile && this.agentHandle && this.tuiLib && this.tui && this.transcript) {
+			const entries = extractTranscriptMessages(this.agentHandle.session.messages);
+			replayTranscriptEntries(this.tuiLib, this.tui, this.transcript, entries);
+			this.appendNotice(`已恢复历史会话（${entries.length} 条对话）`, "info");
+		}
 		const sizeHint = getModelSizeHint(this.agentHandle?.session.model);
 		if (sizeHint) this.appendNotice(sizeHint, "warn");
 		this.tui?.requestRender();
@@ -314,8 +296,7 @@ export class YoopApp {
 		try {
 			await task();
 		} catch (err) {
-			const msg = err instanceof Error ? err.message : String(err);
-			this.streamController?.renderErrorCard(msg);
+			this.streamController?.renderErrorCard(err instanceof Error ? err.message : String(err));
 		} finally {
 			this.isBusy = false;
 			this.statusText = "";
@@ -324,13 +305,24 @@ export class YoopApp {
 		}
 	}
 
-	private async handleRetry(): Promise<void> {
+	private async handleRetry(useFallback: boolean): Promise<void> {
 		if (this.isBusy) return this.appendNotice(this.t("generating"), "warn");
 		if (!this.agentHandle) return this.appendNotice(this.t("modelNotReady"), "err");
-		this.statusText = "重试中…";
-		await this.runBusy(async () => {
-			const res = await retryLastTurn(this.agentHandle!.session, this.lastUserPrompt);
-			if (!res.ok) this.appendNotice(res.reason ?? "无可重试的请求", "warn");
+		await executeRetryAction({
+			session: this.agentHandle.session, lastUserPrompt: this.lastUserPrompt, useFallback,
+			availableModels: this.availableModels, globalSettings: this.globalSettings,
+			setStatusText: (s) => { this.statusText = s; }, appendNotice: (m, l) => this.appendNotice(m, l),
+			runBusy: (fn) => this.runBusy(fn),
+		});
+	}
+
+	private async handleCompact(extra: string): Promise<void> {
+		if (this.isBusy) return this.appendNotice(this.t("generating"), "warn");
+		if (!this.agentHandle) return this.appendNotice(this.t("modelNotReady"), "err");
+		await executeCompactAction({
+			session: this.agentHandle.session, extra,
+			setStatusText: (s) => { this.statusText = s; }, appendNotice: (m, l) => this.appendNotice(m, l),
+			runBusy: (fn) => this.runBusy(fn),
 		});
 	}
 
@@ -340,10 +332,16 @@ export class YoopApp {
 		if (text.startsWith("/")) {
 			await dispatchSlashCommand(text, this.buildMenuContext(), {
 				onQuit: () => this.quit(),
-				onRestartProject: async () => {
-					if (this.project) await this.startSessionForProject(this.project);
+				onRestartProject: async (file) => { if (this.project) await this.startSessionForProject(this.project, file); },
+				onRetry: (fb) => this.handleRetry(fb),
+				onCompact: (extra) => this.handleCompact(extra),
+				onAfterBranch: (editorText) => {
+					if (!this.transcript || !this.tuiLib || !this.tui) return;
+					replaySessionAfterBranch({
+						tuiLib: this.tuiLib, tui: this.tui, transcript: this.transcript,
+						toolCards: this.toolCards, editor: this.editor, session: this.agentHandle?.session, editorText,
+					});
 				},
-				onRetry: () => this.handleRetry(),
 			});
 			return;
 		}
@@ -352,7 +350,9 @@ export class YoopApp {
 
 		this.lastUserPrompt = text;
 		this.editor?.addToHistory(text);
-		this.appendUserMessage(text);
+		if (this.transcript && this.tuiLib && this.tui) {
+			appendUserMessageToTranscript(this.tuiLib, this.tui, this.transcript, text);
+		}
 		await this.runBusy(() => this.agentHandle!.session.prompt(text));
 	}
 

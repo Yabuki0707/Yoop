@@ -26,12 +26,12 @@ const { evaluateToolPermission, getActiveToolNamesForTier } = await import("../d
 const { FileFingerprintStore, computeContentFingerprint } = await import("../dist/core/fingerprint.js");
 const { SubagentManager } = await import("../dist/agent/subagents.js");
 
-test("seeds JSON main prompts (5) and JSON modules (7 incl. ban-words hub + 2 read-only presets + cot-language)", () => {
+test("seeds JSON main prompts (5) and JSON modules (8 incl. ban-words hub + 2 read-only presets + cot-language + multi-draft)", () => {
 	ensureDefaultPromptFiles();
 	const mains = listMainPrompts();
 	const mods = listPromptModules();
 	assert.equal(mains.length, 5);
-	assert.equal(mods.length, 7);
+	assert.equal(mods.length, 8);
 	assert.ok(mains.every((m) => m.filePath.endsWith(".json")));
 	assert.ok(mods.every((m) => m.filePath.endsWith(".json")));
 	assert.ok(!mods.some((m) => m.id === "no-list-essay"));

@@ -2,6 +2,7 @@ import { runAgentsMenu } from "./menus/agents-menu.js";
 import { runModeMenu, runModelMenu, runThinkingMenu } from "./menus/model-menu.js";
 import { pickOrCreateProject } from "./menus/project-menu.js";
 import { runPromptMenu } from "./menus/prompt-menu.js";
+import { runBranchMenu, runResumeMenu } from "./menus/session-menu.js";
 import { runSettingMenu } from "./menus/setting-menu.js";
 import type { MenuContext } from "./menus/types.js";
 
@@ -11,6 +12,9 @@ export const SLASH_COMMANDS = [
 	"mode",
 	"prompt",
 	"agents",
+	"resume",
+	"branch",
+	"compact",
 	"project",
 	"setting",
 	"retry",
@@ -25,8 +29,10 @@ export function buildSlashAutocompleteItems(t: (key: string) => string): Array<{
 
 export interface CommandHandlers {
 	onQuit: () => void;
-	onRestartProject: () => Promise<void>;
-	onRetry: () => Promise<void>;
+	onRestartProject: (sessionFile?: string) => Promise<void>;
+	onRetry: (useFallback: boolean) => Promise<void>;
+	onCompact: (extra: string) => Promise<void>;
+	onAfterBranch: (editorText?: string) => void;
 }
 
 export async function dispatchSlashCommand(
@@ -34,7 +40,9 @@ export async function dispatchSlashCommand(
 	ctx: MenuContext,
 	handlers: CommandHandlers,
 ): Promise<void> {
-	const cmd = (input.slice(1).split(/\s+/)[0] ?? "").toLowerCase();
+	const [rawCmd = "", ...rest] = input.slice(1).trim().split(/\s+/);
+	const cmd = rawCmd.toLowerCase();
+	const argText = rest.join(" ").trim();
 
 	if (cmd === "quit" || cmd === "exit") return handlers.onQuit();
 	if (cmd === "help") {
@@ -50,14 +58,27 @@ export async function dispatchSlashCommand(
 	if (cmd === "mode") return await runModeMenu(ctx);
 	if (cmd === "prompt") return await runPromptMenu(ctx);
 	if (cmd === "agents" || cmd === "agent") return await runAgentsMenu(ctx);
+	if (cmd === "resume") {
+		return await runResumeMenu(ctx, (file) => handlers.onRestartProject(file));
+	}
+	if (cmd === "branch") {
+		return await runBranchMenu(ctx, handlers.onAfterBranch);
+	}
+	if (cmd === "compact") {
+		return await handlers.onCompact(argText);
+	}
 	if (cmd === "project") {
 		const changed = await pickOrCreateProject(ctx, { mandatory: false });
-		if (changed) await handlers.onRestartProject();
+		if (changed) await handlers.onRestartProject(undefined);
 		return;
 	}
 	if (cmd === "setting" || cmd === "settings") return await runSettingMenu(ctx);
-	if (cmd === "retry") return await handlers.onRetry();
-	if (cmd === "new") return await handlers.onRestartProject();
+	if (cmd === "retry") {
+		const low = argText.toLowerCase();
+		const useFallback = low === "fallback" || low === "-f";
+		return await handlers.onRetry(useFallback);
+	}
+	if (cmd === "new") return await handlers.onRestartProject(undefined);
 
 	ctx.appendNotice(`${ctx.t("unknownCmd")}：/${cmd}`, "warn");
 }

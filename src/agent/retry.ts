@@ -1,8 +1,14 @@
+import type { ModelRef } from "../core/types.js";
 import type { PiAgentSession } from "./pi-bridge.js";
+
+export interface RetryOptions {
+	fallbackModel?: ModelRef | undefined;
+}
 
 export interface RetryResult {
 	ok: boolean;
 	mode?: "continue" | "reprompt" | undefined;
+	usedFallback?: boolean | undefined;
 	reason?: string | undefined;
 }
 
@@ -11,7 +17,7 @@ function isFailedAssistant(msg: { role?: string | undefined; stopReason?: string
 	return msg.stopReason === "error" || msg.stopReason === "aborted";
 }
 
-export async function retryLastTurn(
+async function runCoreRetry(
 	session: PiAgentSession,
 	lastUserPrompt: string | null,
 ): Promise<RetryResult> {
@@ -35,4 +41,27 @@ export async function retryLastTurn(
 	}
 
 	return { ok: false, reason: "无可重试的请求" };
+}
+
+export async function retryLastTurn(
+	session: PiAgentSession,
+	lastUserPrompt: string | null,
+	options?: RetryOptions,
+): Promise<RetryResult> {
+	const fallback = options?.fallbackModel;
+	const prevModel = session.model;
+	const shouldSwitch = Boolean(fallback && fallback !== prevModel);
+
+	if (shouldSwitch && fallback) {
+		await session.setModel(fallback);
+	}
+
+	try {
+		const res = await runCoreRetry(session, lastUserPrompt);
+		return shouldSwitch ? { ...res, usedFallback: true } : res;
+	} finally {
+		if (shouldSwitch && prevModel) {
+			await session.setModel(prevModel);
+		}
+	}
 }

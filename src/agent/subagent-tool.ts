@@ -1,5 +1,6 @@
 import { loadTypeBox, type PiCustomTool, type PiModelRuntime } from "./pi-bridge.js";
 import { listMainPrompts } from "../core/prompts.js";
+import { validateAndFormatSubagentFiles } from "../core/subagent-brief.js";
 import type { FileFingerprintStore } from "../core/fingerprint.js";
 import type { LoadedProject, ModelRef, PermissionState, PromptState, ThinkingLevel } from "../core/types.js";
 import type { SubagentManager } from "./subagents.js";
@@ -8,6 +9,8 @@ import type { ConfirmWriteRequest } from "./tool-guard.js";
 export interface SubagentToolParams {
 	role: string;
 	task: string;
+	files?: string[];
+	model?: string;
 	mainPrompt?: string;
 	readOnly?: boolean;
 }
@@ -20,6 +23,7 @@ export interface CreateSubagentToolOptions {
 	onConfirmWrite: (req: ConfirmWriteRequest) => Promise<boolean>;
 	modelRuntime: PiModelRuntime;
 	getModel: () => ModelRef | undefined;
+	resolveModel?: ((requestedModel?: string) => { model: ModelRef | undefined; warning?: string | undefined }) | undefined;
 	getThinkingLevel: () => ThinkingLevel;
 	fingerprintStore: FileFingerprintStore;
 }
@@ -34,12 +38,21 @@ export async function createSubagentToolDefinition(
 		name: "subagent",
 		label: "子代理",
 		description:
-			"派生一个独立的写作子代理并行或分工处理任务（如大纲推演、考据、对白试写、风格改写、局部校对）。" +
-			"子代理会在终端面板中实时可视化显示运行状态、工具调用和输出预览。" +
+			"派生一个独立的写作子代理并行或分工处理任务（如大纲推演、考据、多版试写、对白润色、局部校对）。" +
+			"支持通过 files 指定必读项目文件清单（避免子代理自行翻找），并支持通过 model 指定子代理模型。" +
 			"默认只读（安全返回结果给你整合）；共享文件指纹库防止覆盖外部改动。",
 		parameters: Type.Object({
-			role: Type.String({ description: "子代理角色名（如：大纲师、考据员、对白润色、试写）" }),
-			task: Type.String({ description: "交给子代理的具体任务说明（应自包含必要上下文）" }),
+			role: Type.String({ description: "子代理角色名（如：试写A-冷硬、试写B-张力、大纲师、考据员）" }),
+			task: Type.String({ description: "交给子代理的具体任务说明（应自包含必要上下文与写作要求）" }),
+			files: Type.Optional(
+				Type.Array(Type.String(), {
+					description: "可选：指定子代理必须读取的项目内相对路径清单；传入后禁止子代理自行搜索其他文件",
+					maxItems: 30,
+				}),
+			),
+			model: Type.Optional(
+				Type.String({ description: "可选：指定子代理模型（provider/id 或 id），不填则走默认子代理模型" }),
+			),
 			mainPrompt: Type.Optional(
 				Type.String({ description: `可选：覆盖主系统提示词，可选值：${promptChoices}` }),
 			),
@@ -48,9 +61,20 @@ export async function createSubagentToolDefinition(
 			),
 		}),
 		async execute(_toolCallId, params, signal) {
+			const filesCheck = validateAndFormatSubagentFiles(params.files, opts.project.root);
+			if (!filesCheck.ok) {
+				return {
+					content: [{ type: "text", text: filesCheck.reason }],
+					isError: true,
+				};
+			}
+
+			const fullTask = filesCheck.section ? `${filesCheck.section}\n\n---\n\n${params.task}` : params.task;
+			const resolved = opts.resolveModel ? opts.resolveModel(params.model) : { model: opts.getModel() };
+
 			const record = await opts.subagentManager.runSubagent({
 				role: params.role,
-				task: params.task,
+				task: fullTask,
 				mainPrompt: params.mainPrompt,
 				readOnly: params.readOnly !== false,
 				project: opts.project,
@@ -58,7 +82,7 @@ export async function createSubagentToolDefinition(
 				getPermissionState: opts.getPermissionState,
 				onConfirmWrite: opts.onConfirmWrite,
 				modelRuntime: opts.modelRuntime,
-				model: opts.getModel(),
+				model: resolved.model,
 				thinkingLevel: opts.getThinkingLevel(),
 				fingerprintStore: opts.fingerprintStore,
 				signal,
@@ -77,11 +101,12 @@ export async function createSubagentToolDefinition(
 				};
 			}
 			const secs = (((record.endedAt ?? Date.now()) - record.startedAt) / 1000).toFixed(1);
+			const warnPrefix = resolved.warning ? `⚠ ${resolved.warning}\n\n` : "";
 			return {
 				content: [
 					{
 						type: "text",
-						text: `[子代理完成 · ${record.role} (${record.id}) · ${secs}s]\n\n${record.output || "（无文本输出）"}`,
+						text: `${warnPrefix}[子代理完成 · ${record.role} (${record.id} · ${record.modelId}) · ${secs}s]\n\n${record.output || "（无文本输出）"}`,
 					},
 				],
 			};

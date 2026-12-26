@@ -76,6 +76,10 @@ export interface GlobalSettings {
 	defaultPermission: PermissionTier;
 	defaultProvider?: string | undefined;
 	defaultModel?: string | undefined;
+	subagentProvider?: string | undefined;
+	subagentModel?: string | undefined;
+	fallbackProvider?: string | undefined;
+	fallbackModel?: string | undefined;
 	defaultThinkingLevel: ThinkingLevel;
 	externalEditor: string;
 }

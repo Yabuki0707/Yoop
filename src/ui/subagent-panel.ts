@@ -40,10 +40,11 @@ export class SubagentPanelRenderer {
 							? c.warn("⊘")
 							: c.err("✕");
 			const modeTag = r.readOnly ? c.subtle("[只读]") : c.warn("[可写]");
+			const modelTag = r.modelId && r.modelId !== "unknown" ? ` ${c.subtle(`[${r.modelId}]`)}` : "";
 			const toolTag = r.currentTool ? ` ${c.accent(r.currentTool)}` : "";
 			const meta = c.muted(`${elapsed}s · ${r.chars}字`);
 			this.container.addChild(
-				new this.tuiLib.Text(`  ${icon} ${c.bold(r.role)} ${modeTag}${toolTag}  ${meta}`, 1, 0),
+				new this.tuiLib.Text(`  ${icon} ${c.bold(r.role)} ${modeTag}${modelTag}${toolTag}  ${meta}`, 1, 0),
 			);
 			const subLine =
 				r.status === "error" ? c.err(`    ${r.error}`) : r.preview ? c.subtle(`    ${r.preview}`) : "";

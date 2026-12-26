@@ -5,7 +5,8 @@ import type {
 	PiTuiAltScreen,
 	PiTuiModule,
 } from "../agent/pi-bridge.js";
-import { buildYoopLogo, c, createEditorTheme, makeDivider, overlayBg } from "./theme.js";
+import type { TranscriptEntry } from "../agent/session-history.js";
+import { buildYoopLogo, c, createEditorTheme, createMarkdownTheme, makeDivider, overlayBg, userMessageBg } from "./theme.js";
 
 export interface BuiltLayout {
 	headerBox: PiContainer;
@@ -67,6 +68,44 @@ export function renderHeaderBanner(
 	headerBox.addChild(new tuiLib.Text(c.subtle(`  ${headerHint}`), 1, 0));
 	headerBox.addChild(new tuiLib.Spacer(1));
 	headerBox.addChild(makeDivider("─", c.border));
+	tui.requestRender();
+}
+
+export function appendUserMessageToTranscript(
+	tuiLib: PiTuiModule,
+	tui: PiTuiAltScreen,
+	transcript: PiContainer,
+	text: string,
+): void {
+	transcript.addChild(new tuiLib.Spacer(1));
+	transcript.addChild(
+		new tuiLib.Markdown(text, 1, 1, createMarkdownTheme(), {
+			color: (s) => c.userText(s),
+			bgColor: userMessageBg,
+		}),
+	);
+	tui.requestRender();
+}
+
+export function replayTranscriptEntries(
+	tuiLib: PiTuiModule,
+	tui: PiTuiAltScreen,
+	transcript: PiContainer,
+	entries: readonly TranscriptEntry[],
+): void {
+	for (const entry of entries) {
+		transcript.addChild(new tuiLib.Spacer(1));
+		if (entry.role === "user") {
+			transcript.addChild(
+				new tuiLib.Markdown(entry.text, 1, 1, createMarkdownTheme(), {
+					color: (s) => c.userText(s),
+					bgColor: userMessageBg,
+				}),
+			);
+		} else {
+			transcript.addChild(new tuiLib.Markdown(entry.text, 1, 0, createMarkdownTheme()));
+		}
+	}
 	tui.requestRender();
 }
 
