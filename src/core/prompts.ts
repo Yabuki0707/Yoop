@@ -5,12 +5,26 @@ import { ensureDir, getYoopPaths } from "./paths.js";
 import { getLanguageMeta } from "./i18n.js";
 import { formatSkillsPromptSection, listSkills } from "./skills.js";
 import {
+	BAN_WORD_TIER_LABELS,
+	formatBanWordHitsText,
 	formatBanWordsListText,
 	getBanWordsConfigFromModules,
 	resolveEffectiveBanWordsFromModules,
+	scanTextForBanWordHitsFromModules,
 	scanTextForBanWordsFromModules,
 } from "./ban-words.js";
+import {
+	asModuleType,
+	asString,
+	asStringArray,
+	asTieredWords,
+	clearJsonCache,
+	loadJsonDirHot,
+	readJsonHot,
+	seedJsonDir,
+} from "./prompt-files.js";
 import type {
+	BanWordHit,
 	BanWordsConfig,
 	EffectiveBanWords,
 	LanguageCode,
@@ -19,10 +33,10 @@ import type {
 	ModuleDetail,
 	ModuleOptions,
 	PromptModule,
-	PromptModuleType,
 } from "./types.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SEED_BASE_FILE = path.resolve(__dirname, "..", "..", "data", "base.json");
 const SEED_MAIN_DIR = path.resolve(__dirname, "..", "..", "data", "main");
 const SEED_MODULES_DIR = path.resolve(__dirname, "..", "..", "data", "modules");
 
@@ -36,104 +50,28 @@ export const DEFAULT_TASTE_TEMPLATE = `# 个人喜好提示词（全局常驻，
 
 ## 个人雷点
 - （写下你最讨厌的桥段或口癖）
+
+## 参考样段（1～3 段，学节奏与口气，不抄内容）
+- （可粘贴你最喜欢的文风样段）
 `;
-
-interface CacheEntry {
-	mtimeMs: number;
-	size: number;
-	data: Record<string, unknown>;
-}
-
-const jsonFileCache = new Map<string, CacheEntry>();
-
-function readJsonHot(filePath: string): Record<string, unknown> | null {
-	try {
-		const stat = fs.statSync(filePath);
-		const cached = jsonFileCache.get(filePath);
-		if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
-			return cached.data;
-		}
-		const parsed = JSON.parse(fs.readFileSync(filePath, "utf8")) as unknown;
-		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-			jsonFileCache.delete(filePath);
-			return null;
-		}
-		const data = parsed as Record<string, unknown>;
-		jsonFileCache.set(filePath, { mtimeMs: stat.mtimeMs, size: stat.size, data });
-		return data;
-	} catch {
-		jsonFileCache.delete(filePath);
-		return null;
-	}
-}
-
-interface RawJsonRecord {
-	id: string;
-	filePath: string;
-	data: Record<string, unknown>;
-}
-
-function loadJsonDirHot(dir: string): RawJsonRecord[] {
-	if (!fs.existsSync(dir)) return [];
-	const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
-	const activeSet = new Set<string>();
-	const results: RawJsonRecord[] = [];
-	for (const f of files) {
-		const filePath = path.join(dir, f);
-		activeSet.add(filePath);
-		const data = readJsonHot(filePath);
-		if (!data) continue;
-		const rawId = data.id;
-		const id = typeof rawId === "string" && rawId.trim() ? rawId.trim() : f.slice(0, -5);
-		results.push({ id, filePath, data });
-	}
-	const resolvedDir = path.resolve(dir);
-	for (const key of jsonFileCache.keys()) {
-		if (path.dirname(key) === resolvedDir && !activeSet.has(key)) {
-			jsonFileCache.delete(key);
-		}
-	}
-	results.sort((a, b) => {
-		const oa = typeof a.data.order === "number" ? a.data.order : 999;
-		const ob = typeof b.data.order === "number" ? b.data.order : 999;
-		return oa - ob || a.id.localeCompare(b.id);
-	});
-	return results;
-}
-
-function seedJsonDir(srcDir: string, dstDir: string): void {
-	ensureDir(dstDir);
-	if (!fs.existsSync(srcDir)) return;
-	for (const f of fs.readdirSync(srcDir)) {
-		if (!f.endsWith(".json")) continue;
-		const dst = path.join(dstDir, f);
-		if (!fs.existsSync(dst)) {
-			fs.copyFileSync(path.join(srcDir, f), dst);
-		}
-	}
-}
-
-function asString(v: unknown, fallback = ""): string {
-	return typeof v === "string" ? v : fallback;
-}
-
-function asStringArray(v: unknown): string[] {
-	if (!Array.isArray(v)) return [];
-	return v.map((item) => String(item).trim()).filter(Boolean);
-}
-
-function asModuleType(v: unknown): PromptModuleType {
-	if (v === "ban-words" || v === "ban-words-preset") return v;
-	return "prompt";
-}
 
 export function ensureDefaultPromptFiles(): void {
 	const paths = getYoopPaths();
+	ensureDir(paths.promptsDir);
+	if (fs.existsSync(SEED_BASE_FILE) && !fs.existsSync(paths.basePromptFile)) {
+		fs.copyFileSync(SEED_BASE_FILE, paths.basePromptFile);
+	}
 	seedJsonDir(SEED_MAIN_DIR, paths.mainPromptsDir);
 	seedJsonDir(SEED_MODULES_DIR, paths.modulesDir);
 	if (!fs.existsSync(paths.tasteFile)) {
 		fs.writeFileSync(paths.tasteFile, DEFAULT_TASTE_TEMPLATE, "utf8");
 	}
+}
+
+export function readBasePrompt(): string {
+	ensureDefaultPromptFiles();
+	const data = readJsonHot(getYoopPaths().basePromptFile);
+	return data ? asString(data.content).trim() : "";
 }
 
 export function listMainPrompts(): MainPromptPreset[] {
@@ -143,6 +81,7 @@ export function listMainPrompts(): MainPromptPreset[] {
 		label: asString(data.label, id),
 		description: asString(data.description),
 		content: asString(data.content),
+		useBase: data.useBase === true,
 		order: typeof data.order === "number" ? data.order : 999,
 		filePath,
 	}));
@@ -156,6 +95,12 @@ export function listPromptModules(): PromptModule[] {
 			data.defaultOptions && typeof data.defaultOptions === "object" && !Array.isArray(data.defaultOptions)
 				? (data.defaultOptions as Record<string, unknown>)
 				: {};
+		const tieredWords = asTieredWords(data.tieredWords);
+		const rawWords = asStringArray(data.words);
+		const words =
+			rawWords.length > 0
+				? rawWords
+				: [...new Set([...tieredWords.strict, ...tieredWords.repeat, ...tieredWords.frequent])];
 		return {
 			id,
 			label: asString(data.label, id),
@@ -166,7 +111,8 @@ export function listPromptModules(): PromptModule[] {
 			type: asModuleType(data.type),
 			target: typeof data.target === "string" ? data.target : null,
 			content: asString(data.content),
-			words: asStringArray(data.words),
+			words,
+			tieredWords,
 			patterns: asStringArray(data.patterns),
 			defaultOptions,
 			filePath,
@@ -185,7 +131,7 @@ export function saveModuleJson(id: string, nextObj: Record<string, unknown>): vo
 	const tmp = `${filePath}.${process.pid}.tmp`;
 	fs.writeFileSync(tmp, `${JSON.stringify(clean, null, 2)}\n`, "utf8");
 	fs.renameSync(tmp, filePath);
-	jsonFileCache.delete(filePath);
+	clearJsonCache(filePath);
 }
 
 export function saveRawModuleJson(id: string, rawJsonText: string): void {
@@ -208,6 +154,14 @@ export function resolveEffectiveBanWords(
 	return resolveEffectiveBanWordsFromModules(listPromptModules(), moduleIds, moduleOptions);
 }
 
+export function scanTextForBanWordHits(
+	text: string | null | undefined,
+	moduleIds: readonly string[] = [],
+	moduleOptions: ModuleOptions = {},
+): BanWordHit[] {
+	return scanTextForBanWordHitsFromModules(text, listPromptModules(), moduleIds, moduleOptions);
+}
+
 export function scanTextForBanWords(
 	text: string | null | undefined,
 	moduleIds: readonly string[] = [],
@@ -216,7 +170,7 @@ export function scanTextForBanWords(
 	return scanTextForBanWordsFromModules(text, listPromptModules(), moduleIds, moduleOptions);
 }
 
-export { formatBanWordsListText };
+export { BAN_WORD_TIER_LABELS, formatBanWordHitsText, formatBanWordsListText };
 
 export interface ReadModuleDetailOptions {
 	moduleIds?: readonly string[] | undefined;
@@ -242,7 +196,15 @@ export function readModuleDetail(id: string, opts: ReadModuleDetailOptions = {})
 		resolvedContent = resolvedContent.replace(/\{\{banWordsList\}\}/g, listText);
 	} else if (mod.type === "ban-words-preset") {
 		const lines: string[] = [];
-		if (mod.words.length > 0) lines.push(`禁用词（${mod.words.length}）：${mod.words.join("、")}`);
+		const tw = mod.tieredWords;
+		const hasTiered = tw.strict.length > 0 || tw.repeat.length > 0 || tw.frequent.length > 0;
+		if (hasTiered) {
+			if (tw.strict.length > 0) lines.push(`严格禁止（${tw.strict.length}）：${tw.strict.join("、")}`);
+			if (tw.repeat.length > 0) lines.push(`2次以上禁止（${tw.repeat.length}）：${tw.repeat.join("、")}`);
+			if (tw.frequent.length > 0) lines.push(`多处使用禁止（${tw.frequent.length}）：${tw.frequent.join("、")}`);
+		} else if (mod.words.length > 0) {
+			lines.push(`禁用词（${mod.words.length}）：${mod.words.join("、")}`);
+		}
 		if (mod.patterns.length > 0) {
 			lines.push(`禁用句式（${mod.patterns.length}）：${mod.patterns.map((p) => `「${p}」`).join("、")}`);
 		}
@@ -298,6 +260,10 @@ export function composeSystemPrompt({
 	const parts: string[] = [];
 
 	const main = listMainPrompts().find((p) => p.id === mainPromptId);
+	if (main?.useBase) {
+		const baseText = readBasePrompt();
+		if (baseText) parts.push(baseText);
+	}
 	if (main?.content) parts.push(main.content.trim());
 
 	const mods = listPromptModules();

@@ -173,10 +173,12 @@ test("rewriteAssistantContentWithCleanedThinking preserves field-name sig, strip
 	});
 });
 
-test("buildThinkingCleanPrompt enforces target language only when cot-language module is enabled", () => {
+test("buildThinkingCleanPrompt enforces target language only when cot-language module is enabled and forbids dialogue voice", () => {
 	const withLang = buildThinkingCleanPrompt({ rawThinking: "messy thought", cotLanguagePromptName: "日本語" });
-	assert.ok(withLang.userPrompt.includes("messy thought"));
+	assert.ok(withLang.userPrompt.includes("<raw_thinking>\nmessy thought\n</raw_thinking>"));
 	assert.ok(withLang.systemPrompt.includes("日本語"));
+	assert.ok(withLang.systemPrompt.includes("内部思维链槽位"));
+	assert.ok(withLang.systemPrompt.includes("严禁任何对话口吻"));
 
 	const withoutLang = buildThinkingCleanPrompt({ rawThinking: "messy thought", cotLanguagePromptName: null });
 	assert.ok(withoutLang.systemPrompt.includes("不要翻译") || withoutLang.systemPrompt.includes("保持"));

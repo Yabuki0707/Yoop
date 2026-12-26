@@ -16,6 +16,7 @@ export function getYoopPaths(): YoopPaths {
 		home,
 		agentDir: path.join(home, "agent"),
 		promptsDir: path.join(home, "prompts"),
+		basePromptFile: path.join(home, "prompts", "base.json"),
 		mainPromptsDir: path.join(home, "prompts", "main"),
 		modulesDir: path.join(home, "prompts", "modules"),
 		skillsDir: path.join(home, "skills"),

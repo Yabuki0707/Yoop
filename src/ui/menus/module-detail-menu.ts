@@ -2,13 +2,14 @@ import { getLanguageMeta } from "../../core/i18n.js";
 import { saveGlobalSettings } from "../../core/paths.js";
 import { saveProjectConfig } from "../../core/project.js";
 import {
+	BAN_WORD_TIER_LABELS,
 	getBanWordsConfig,
 	listPromptModules,
 	readModuleDetail,
 	resolveEffectiveBanWords,
 	saveRawModuleJson,
 } from "../../core/prompts.js";
-import type { BanWordsAction, BanWordsConfig } from "../../core/types.js";
+import type { BanWordsAction, BanWordsConfig, BanWordTierMode } from "../../core/types.js";
 import type { PiSelectItem } from "../../agent/pi-bridge.js";
 import { c, shortPath } from "../theme.js";
 import type { MenuContext } from "./types.js";
@@ -99,12 +100,16 @@ export async function openModuleDetail(ctx: MenuContext, modId: string): Promise
 		if (isBanHub && banEff) {
 			options.push(
 				{
-					value: "ban_inject",
-					label: `${ctx.t("promptInject")}：${banEff.injectInPrompt ? ctx.t("on") : ctx.t("off")}`,
+					value: "ban_tier_mode",
+					label: `${ctx.t("banTierMode")}：${ctx.t(`tier_${banEff.tierMode}`)}`,
 				},
 				{
 					value: "ban_action",
 					label: `${ctx.t("onWriteAction")}：${ctx.t(`action_${banEff.onWriteAction}`)}`,
+				},
+				{
+					value: "ban_inject",
+					label: `${ctx.t("promptInject")}：${banEff.injectInPrompt ? ctx.t("on") : ctx.t("off")}`,
 				},
 				{
 					value: "ban_view",
@@ -145,6 +150,18 @@ export async function openModuleDetail(ctx: MenuContext, modId: string): Promise
 
 		if (picked === "toggle") {
 			toggleModuleId(ctx, modId);
+		} else if (picked === "ban_tier_mode" && banEff) {
+			const tierPicked = await ctx.overlays.selectMenu(
+				ctx.t("banTierMode"),
+				[
+					{ value: "auto", label: `${banEff.tierMode === "auto" ? "● " : "  "}${ctx.t("tier_auto")}` },
+					{ value: "strict", label: `${banEff.tierMode === "strict" ? "● " : "  "}${ctx.t("tier_strict")}` },
+					{ value: "repeat", label: `${banEff.tierMode === "repeat" ? "● " : "  "}${ctx.t("tier_repeat")}` },
+					{ value: "frequent", label: `${banEff.tierMode === "frequent" ? "● " : "  "}${ctx.t("tier_frequent")}` },
+				],
+				{ width: "56%" },
+			);
+			if (tierPicked) setBanWordsOption(ctx, { tierMode: tierPicked as BanWordTierMode });
 		} else if (picked === "ban_inject" && banEff) {
 			setBanWordsOption(ctx, { injectInPrompt: !banEff.injectInPrompt });
 		} else if (picked === "ban_action" && banEff) {
@@ -168,7 +185,11 @@ export async function openModuleDetail(ctx: MenuContext, modId: string): Promise
 			if (banEff.words.length > 0) {
 				lines.push(
 					"",
-					...banEff.words.map((w) => `- ${w}  \`${[...(banEff.wordSources.get(w) ?? [])].join(" + ")}\``),
+					...banEff.words.map((w) => {
+						const tier = banEff.tierMode === "auto" ? (banEff.wordTiers.get(w) ?? "strict") : banEff.tierMode;
+						const src = [...(banEff.wordSources.get(w) ?? [])].join(" + ");
+						return `- ${w}  \`${BAN_WORD_TIER_LABELS[tier]} · ${src}\``;
+					}),
 				);
 			} else {
 				lines.push("", ctx.t("empty"));

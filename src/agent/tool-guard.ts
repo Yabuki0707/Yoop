@@ -1,7 +1,7 @@
 import type { FileFingerprintStore } from "../core/fingerprint.js";
 import { evaluateToolPermission, resolveToolPath } from "../core/permissions.js";
 import { isPathInside } from "../core/project.js";
-import { resolveEffectiveBanWords, scanTextForBanWords } from "../core/prompts.js";
+import { resolveEffectiveBanWords, scanTextForBanWordHits, formatBanWordHitsText } from "../core/prompts.js";
 import { getAllowedSkillReadRoots } from "../core/skills.js";
 import type { PermissionState, PromptState } from "../core/types.js";
 import type {
@@ -80,11 +80,12 @@ export async function evaluateToolCallGuard(
 		const banEff = resolveEffectiveBanWords(ps.moduleIds, ps.moduleOptions);
 		if (banEff.isEnabled && banEff.onWriteAction === "reject") {
 			const payloadText = getMutationPayloadText(toolName, event.input);
-			const hits = scanTextForBanWords(payloadText, ps.moduleIds, ps.moduleOptions);
+			const hits = scanTextForBanWordHits(payloadText, ps.moduleIds, ps.moduleOptions);
 			if (hits.length > 0) {
+				const detail = formatBanWordHitsText(hits);
 				return {
 					block: true,
-					reason: `命中禁词，已打回重写：${hits.join("、")}。请避开这些词句后重新提交。`,
+					reason: `写后禁词检测未通过，已打回重写：${detail}。请避开或减少这些词句后重新提交。`,
 				};
 			}
 		}
@@ -141,10 +142,10 @@ export async function evaluateToolResultGuard(
 		if (entry) extra.push(`[文件指纹已更新: ${entry.tag}]`);
 		if (banEff.isEnabled && banEff.onWriteAction === "warn") {
 			const payloadText = getMutationPayloadText(toolName, event.input);
-			const hits = scanTextForBanWords(payloadText, ps.moduleIds, ps.moduleOptions);
+			const hits = scanTextForBanWordHits(payloadText, ps.moduleIds, ps.moduleOptions);
 			if (hits.length > 0) {
-				extra.push(`[禁词提醒: 命中 ${hits.join("、")}]`);
-				ctx.onBanWordsWarning?.({ path: target, hits });
+				extra.push(`[禁词提醒: 命中 ${formatBanWordHitsText(hits)}]`);
+				ctx.onBanWordsWarning?.({ path: target, hits: hits.map((h) => h.word) });
 			}
 		}
 		if (extra.length > 0 && Array.isArray(event.content)) {

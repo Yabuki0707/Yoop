@@ -59,7 +59,7 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 						extra = ` · ${getLanguageMeta(code).nativeName}`;
 					} else if (m.type === "ban-words") {
 						const eff = resolveEffectiveBanWords(curPs.moduleIds, curPs.moduleOptions);
-						extra = ` · ${eff.words.length}词 · ${ctx.t(`action_${eff.onWriteAction}`)}`;
+						extra = ` · ${eff.words.length}词 · ${ctx.t(`tier_${eff.tierMode}`)} · ${ctx.t(`action_${eff.onWriteAction}`)}`;
 					} else if (m.type === "ban-words-preset") {
 						extra = ` · ${m.words.length}词`;
 					}

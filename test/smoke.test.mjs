@@ -15,8 +15,10 @@ const {
 	saveTastePrompt,
 	listMainPrompts,
 	listPromptModules,
+	readBasePrompt,
 	readModuleDetail,
 	resolveEffectiveBanWords,
+	scanTextForBanWordHits,
 	scanTextForBanWords,
 	getModelSizeHint,
 } = await import("../dist/core/prompts.js");
@@ -26,21 +28,39 @@ const { evaluateToolPermission, getActiveToolNamesForTier } = await import("../d
 const { FileFingerprintStore, computeContentFingerprint } = await import("../dist/core/fingerprint.js");
 const { SubagentManager } = await import("../dist/agent/subagents.js");
 
-test("seeds JSON main prompts (5) and JSON modules (8 incl. ban-words hub + 2 read-only presets + cot-language + multi-draft)", () => {
+test("seeds JSON base prompt, main prompts (5), and modules (10 incl. human-voice, hold-the-weight, tiered ban-words)", () => {
 	ensureDefaultPromptFiles();
+	const base = readBasePrompt();
+	assert.ok(base.includes("至少 1～3 章的已有前文与剧情大纲"));
+	assert.ok(base.includes("必须得到作者明确同意才算文风校准完毕"));
+	assert.ok(base.includes("子代理"));
+
 	const mains = listMainPrompts();
 	const mods = listPromptModules();
 	assert.equal(mains.length, 5);
-	assert.equal(mods.length, 8);
+	assert.equal(mods.length, 10);
 	assert.ok(mains.every((m) => m.filePath.endsWith(".json")));
 	assert.ok(mods.every((m) => m.filePath.endsWith(".json")));
 	assert.ok(!mods.some((m) => m.id === "no-list-essay"));
+	assert.ok(mods.some((m) => m.id === "human-voice"));
+	assert.ok(mods.some((m) => m.id === "hold-the-weight"));
+
+	assert.equal(mains.find((m) => m.id === "anti-fish-bagu").useBase, true);
+	assert.equal(mains.find((m) => m.id === "anti-literary-fluff").useBase, true);
+	assert.equal(mains.find((m) => m.id === "anti-defensive").useBase, true);
+	assert.equal(mains.find((m) => m.id === "short-spoonfeed").useBase, false);
+	assert.equal(mains.find((m) => m.id === "concise-free").useBase, false);
+
+	assert.ok(mains.find((m) => m.id === "short-spoonfeed").content.includes("至少 1～3 章的已有前文与剧情大纲"));
+	assert.ok(mains.find((m) => m.id === "concise-free").content.includes("至少 1～3 章的已有前文与剧情大纲"));
 
 	const hub = mods.find((m) => m.id === "hard-ban-words");
 	const feiyu = mods.find((m) => m.id === "feiyu-tics");
 	const slop = mods.find((m) => m.id === "ai-slop-preset");
 	assert.equal(hub.type, "ban-words");
 	assert.equal(hub.editable, true);
+	assert.equal(hub.defaultOptions.injectInPrompt, false);
+	assert.equal(hub.defaultOptions.tierMode, "auto");
 	assert.equal(feiyu.type, "ban-words-preset");
 	assert.equal(feiyu.editable, false);
 	assert.equal(feiyu.target, "hard-ban-words");
@@ -51,6 +71,11 @@ test("seeds JSON main prompts (5) and JSON modules (8 incl. ban-words hub + 2 re
 	const antiFish = mains.find((m) => m.id === "anti-fish-bagu");
 	assert.ok(!antiFish.content.includes("这个我认"));
 	assert.ok(!antiFish.content.includes("手术刀般精准"));
+
+	const composedFish = composeSystemPrompt({ mainPromptId: "anti-fish-bagu", projectRoot: tmpProj });
+	const composedFree = composeSystemPrompt({ mainPromptId: "concise-free", projectRoot: tmpProj });
+	assert.ok(composedFish.includes("通用写作") || composedFish.includes("受众与吸引力定位"));
+	assert.ok(!composedFree.includes("受众与吸引力定位"));
 });
 
 test("JSON prompts and modules hot-reload on add, modify, and delete without restart", () => {
@@ -77,8 +102,31 @@ test("JSON prompts and modules hot-reload on add, modify, and delete without res
 	assert.ok(!listPromptModules().some((m) => m.id === "my-mod"));
 });
 
-test("unified ban-words merges presets + custom words with deduplication, inject toggle, and scan", () => {
+test("unified ban-words defaults to post-write tiered scanning with dedup and tierMode overrides", () => {
 	const moduleIds = ["hard-ban-words", "feiyu-tics", "ai-slop-preset"];
+	const defaultEff = resolveEffectiveBanWords(moduleIds, {});
+	assert.equal(defaultEff.injectInPrompt, false);
+	assert.equal(defaultEff.tierMode, "auto");
+	assert.equal(defaultEff.wordTiers.get("说白了"), "strict");
+	assert.equal(defaultEff.wordTiers.get("眼中闪过"), "repeat");
+	assert.equal(defaultEff.wordTiers.get("微微"), "frequent");
+
+	// Post-write tiered scanning thresholds: strict >= 1, repeat >= 2, frequent >= 3
+	const singleUses = "说白了，他眼中闪过一抹光，微微点头，微微一顿。";
+	const tieredHits = scanTextForBanWordHits(singleUses, moduleIds, {});
+	assert.ok(tieredHits.some((h) => h.word === "说白了" && h.tier === "strict" && h.count === 1));
+	assert.ok(!tieredHits.some((h) => h.word === "眼中闪过"), "repeat word should not trigger at count=1");
+	assert.ok(!tieredHits.some((h) => h.word === "微微"), "frequent word should not trigger at count=2");
+
+	const overused = "他眼中闪过冷意，又眼中闪过疑惑，微微一笑，微微低头，微微叹息。";
+	const overHits = scanTextForBanWordHits(overused, moduleIds, {});
+	assert.ok(overHits.some((h) => h.word === "眼中闪过" && h.count === 2));
+	assert.ok(overHits.some((h) => h.word === "微微" && h.count === 3));
+
+	// Global tierMode override: strict catches count=1 for everything
+	const strictAll = scanTextForBanWordHits("他微微点头。", moduleIds, { "hard-ban-words": { tierMode: "strict" } });
+	assert.ok(strictAll.some((h) => h.word === "微微"));
+
 	const moduleOptions = {
 		"hard-ban-words": {
 			injectInPrompt: true,
@@ -92,10 +140,14 @@ test("unified ban-words merges presets + custom words with deduplication, inject
 	assert.equal(eff.words.filter((w) => w === "说白了").length, 1);
 	assert.ok(eff.wordSources.get("仿佛").has("通用 AI 味禁词"));
 	assert.ok(eff.wordSources.get("仿佛").has("自定义"));
+	assert.equal(eff.wordTiers.get("仿佛"), "strict", "custom word escalates to strict tier");
 	assert.ok(eff.words.includes("作者专属禁词"));
 
+	const promptDefault = composeSystemPrompt({ mainPromptId: "anti-fish-bagu", moduleIds, projectRoot: tmpProj });
+	assert.ok(!promptDefault.includes("【写后禁词参考】"), "should not inject ban words by default");
+
 	const promptOn = composeSystemPrompt({ mainPromptId: "anti-fish-bagu", moduleIds, moduleOptions, projectRoot: tmpProj });
-	assert.equal(promptOn.split("【禁用词与句式】").length - 1, 1);
+	assert.equal(promptOn.split("【写后禁词参考】").length - 1, 1);
 	assert.ok(promptOn.includes("作者专属禁词"));
 	assert.ok(promptOn.includes("这个我认"));
 
@@ -105,9 +157,9 @@ test("unified ban-words merges presets + custom words with deduplication, inject
 		moduleOptions: { "hard-ban-words": { ...moduleOptions["hard-ban-words"], injectInPrompt: false } },
 		projectRoot: tmpProj,
 	});
-	assert.ok(!promptOff.includes("【禁用词与句式】"));
+	assert.ok(!promptOff.includes("【写后禁词参考】"));
 	const hits = scanTextForBanWords("他微微一笑，说白了就是作者专属禁词。", moduleIds, moduleOptions);
-	assert.ok(hits.includes("微微"));
+	assert.ok(!hits.includes("微微"), "single use of frequent-tier word should not trigger in auto mode");
 	assert.ok(hits.includes("说白了"));
 	assert.ok(hits.includes("作者专属禁词"));
 });
@@ -157,7 +209,7 @@ test("composes all 4 prompt layers in correct order", () => {
 		themeText: fs.readFileSync(path.join(tmpProj, ".yoop", "theme.md"), "utf8"),
 		projectRoot: tmpProj,
 	});
-	const idxMain = full.indexOf("只推进");
+	const idxMain = full.indexOf("每段只做有效推进");
 	const idxPunct = full.indexOf("中文符号");
 	const idxMobile = full.indexOf("手机分行字数规范");
 	const idxTaste = full.indexOf("## 个人喜好");

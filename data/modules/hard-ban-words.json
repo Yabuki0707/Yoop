@@ -1,14 +1,15 @@
 {
   "id": "hard-ban-words",
   "label": "统一禁词",
-  "summary": "所有禁词的统一入口：合并自定义禁词与已启用的快捷预设（自动去重），支持提示词注入开关与写入检测（无 / 写后提醒 / 反馈打回）。",
+  "summary": "所有禁词的统一入口：默认纯写后扫描，按约束档位（严格禁止 ≥1 / 2次以上禁止 ≥2 / 多处使用禁止 ≥3）分级检测并支持提醒或打回。",
   "order": 40,
   "editable": true,
   "type": "ban-words",
-  "content": "【禁用词与句式】\n正文中不要出现以下词句：\n{{banWordsList}}",
+  "content": "【写后禁词参考】\n以下词句按分级约束进行写后检测：\n{{banWordsList}}",
   "defaultOptions": {
-    "injectInPrompt": true,
+    "injectInPrompt": false,
     "onWriteAction": "warn",
+    "tierMode": "auto",
     "customWords": []
   }
 }

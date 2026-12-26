@@ -170,7 +170,7 @@ test("extractTranscriptMessages extracts user, assistant text, and native thinki
 test("seeds multi-draft-subagents module and composes it without leaking summary", () => {
 	ensureDefaultPromptFiles();
 	const mods = listPromptModules();
-	assert.equal(mods.length, 8);
+	assert.equal(mods.length, 10);
 	const md = mods.find((m) => m.id === "multi-draft-subagents");
 	assert.ok(md);
 	assert.ok(md.summary.length > 0);

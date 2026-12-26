@@ -46,9 +46,28 @@ export type ThinkingDisplayMode = "collapsed" | "expanded" | "hidden";
 
 export type BanWordsAction = "none" | "warn" | "reject";
 
+export type BanWordTier = "strict" | "repeat" | "frequent";
+
+export type BanWordTierMode = "auto" | BanWordTier;
+
+export interface TieredBanWords {
+	strict: string[];
+	repeat: string[];
+	frequent: string[];
+}
+
+export interface BanWordHit {
+	word: string;
+	count: number;
+	threshold: number;
+	tier: BanWordTier;
+	sources: string[];
+}
+
 export interface BanWordsConfig {
 	injectInPrompt: boolean;
 	onWriteAction: BanWordsAction;
+	tierMode: BanWordTierMode;
 	customWords: string[];
 }
 
@@ -56,11 +75,13 @@ export interface EffectiveBanWords {
 	isEnabled: boolean;
 	injectInPrompt: boolean;
 	onWriteAction: BanWordsAction;
+	tierMode: BanWordTierMode;
 	customWords: string[];
 	activePresets: Array<{ id: string; label: string; count: number }>;
 	words: string[];
 	patterns: string[];
 	wordSources: Map<string, Set<string>>;
+	wordTiers: Map<string, BanWordTier>;
 	patternSources: Map<string, Set<string>>;
 }
 
@@ -111,6 +132,7 @@ export interface YoopPaths {
 	home: string;
 	agentDir: string;
 	promptsDir: string;
+	basePromptFile: string;
 	mainPromptsDir: string;
 	modulesDir: string;
 	skillsDir: string;
@@ -159,6 +181,7 @@ export interface MainPromptPreset {
 	label: string;
 	description: string;
 	content: string;
+	useBase: boolean;
 	order: number;
 	filePath: string;
 }
@@ -176,6 +199,7 @@ export interface PromptModule {
 	target: string | null;
 	content: string;
 	words: string[];
+	tieredWords: TieredBanWords;
 	patterns: string[];
 	defaultOptions: Record<string, unknown>;
 	filePath: string;

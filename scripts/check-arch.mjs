@@ -89,10 +89,24 @@ for (const file of tsFiles) {
 	}
 }
 
-// 3. Validate JSON prompt presets and modules
+// 3. Validate JSON base prompt, main presets, and modules
+const basePromptFile = path.join(DATA_DIR, "base.json");
 const mainDir = path.join(DATA_DIR, "main");
 const modDir = path.join(DATA_DIR, "modules");
 const i18nDir = path.join(DATA_DIR, "i18n");
+
+if (!fs.existsSync(basePromptFile)) {
+	errors.push("data/base.json is missing");
+} else {
+	try {
+		const baseData = JSON.parse(fs.readFileSync(basePromptFile, "utf8"));
+		if (typeof baseData.content !== "string" || !baseData.content.trim()) {
+			errors.push("data/base.json: missing string 'content'");
+		}
+	} catch (err) {
+		errors.push(`data/base.json: invalid JSON (${err.message})`);
+	}
+}
 
 for (const file of walk(mainDir, ".json")) {
 	const rel = path.relative(ROOT, file).replace(/\\/g, "/");

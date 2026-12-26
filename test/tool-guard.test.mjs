@@ -182,7 +182,7 @@ test("ban-words guard rejects in reject mode and appends warning in warn mode", 
 		{ toolName: "write", input: { path: "ban.md", content: "这里有提示词乙。" }, isError: false, content: [{ type: "text", text: "ok" }] },
 		warnCtx,
 	);
-	assert.ok(warnResult?.content.some((p) => p.text?.includes("[禁词提醒: 命中 提示词乙]")));
+	assert.ok(warnResult?.content.some((p) => p.text?.includes("[禁词提醒: 命中 提示词乙(1次·严格禁止)]")));
 	assert.equal(warnings.length, 1);
 	assert.deepEqual(warnings[0].hits, ["提示词乙"]);
 });
