@@ -133,7 +133,7 @@ export interface YoopPaths {
 	agentDir: string;
 	promptsDir: string;
 	identityPromptFile: string;
-	basePromptFile: string;
+	craftBasePromptFile: string;
 	mainPromptsDir: string;
 	modulesDir: string;
 	skillsDir: string;

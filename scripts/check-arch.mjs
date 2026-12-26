@@ -89,16 +89,16 @@ for (const file of tsFiles) {
 	}
 }
 
-// 3. Validate JSON identity, base prompt, main presets, and modules
+// 3. Validate JSON identity, craft base prompt, main presets, and modules
 const identityPromptFile = path.join(DATA_DIR, "identity.json");
-const basePromptFile = path.join(DATA_DIR, "base.json");
+const craftBasePromptFile = path.join(DATA_DIR, "craft-base.json");
 const mainDir = path.join(DATA_DIR, "main");
 const modDir = path.join(DATA_DIR, "modules");
 const i18nDir = path.join(DATA_DIR, "i18n");
 
 for (const [file, label] of [
 	[identityPromptFile, "data/identity.json"],
-	[basePromptFile, "data/base.json"],
+	[craftBasePromptFile, "data/craft-base.json"],
 ]) {
 	if (!fs.existsSync(file)) {
 		errors.push(`${label} is missing`);

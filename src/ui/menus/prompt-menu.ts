@@ -9,7 +9,7 @@ import {
 	listPromptModules,
 	readTastePrompt,
 	resolveEffectiveBanWords,
-	saveRawBasePrompt,
+	saveRawCraftBasePrompt,
 	saveRawIdentityPrompt,
 	saveTastePrompt,
 } from "../../core/prompts.js";
@@ -24,9 +24,11 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 		const ps = ctx.getEffectivePromptState();
 		const mainList = listMainPrompts();
 		const mainLabel = mainList.find((m) => m.id === ps.mainPromptId)?.label ?? ps.mainPromptId;
+		const baseUsers = mainList.filter((m) => m.useBase).map((m) => m.label);
+		const baseScope = baseUsers.length > 0 ? baseUsers.join(" / ") : ctx.t("empty");
 		const action = await ctx.overlays.selectMenu(ctx.t("prompt"), [
 			{ value: "identity", label: ctx.t("identityPrompt"), description: ctx.t("globalTag") },
-			{ value: "base", label: ctx.t("basePrompt"), description: ctx.t("globalTag") },
+			{ value: "base", label: ctx.t("basePrompt"), description: baseScope },
 			{ value: "main", label: `${ctx.t("mainPreset")}：${mainLabel}` },
 			{ value: "modules", label: `${ctx.t("modules")}：${ps.moduleIds.length}` },
 			{ value: "taste", label: ctx.t("tastePrompt"), description: ctx.t("globalTag") },
@@ -38,7 +40,7 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 		if (action === "identity" || action === "base") {
 			ensureDefaultPromptFiles();
 			const isId = action === "identity";
-			const filePath = isId ? getYoopPaths().identityPromptFile : getYoopPaths().basePromptFile;
+			const filePath = isId ? getYoopPaths().identityPromptFile : getYoopPaths().craftBasePromptFile;
 			const cur = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : "";
 			await ctx.overlays.editPromptFileInteractive(
 				ctx.t(isId ? "identityPrompt" : "basePrompt"),
@@ -47,7 +49,7 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 				(next) => {
 					try {
 						if (isId) saveRawIdentityPrompt(next);
-						else saveRawBasePrompt(next);
+						else saveRawCraftBasePrompt(next);
 						return true;
 					} catch (err) {
 						ctx.appendNotice(`JSON 无效：${err instanceof Error ? err.message : String(err)}`, "err");
@@ -61,7 +63,7 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 				ctx.t("mainPreset"),
 				mainList.map((m) => ({
 					value: m.id,
-					label: `${m.id === ps.mainPromptId ? "● " : "  "}${m.label}`,
+					label: `${m.id === ps.mainPromptId ? "● " : "  "}${m.label}${m.useBase ? " [+基座]" : ""}`,
 					description: m.description,
 				})),
 				{ initialIndex: curIdx },

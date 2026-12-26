@@ -37,7 +37,7 @@ import type {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SEED_IDENTITY_FILE = path.resolve(__dirname, "..", "..", "data", "identity.json");
-const SEED_BASE_FILE = path.resolve(__dirname, "..", "..", "data", "base.json");
+const SEED_CRAFT_BASE_FILE = path.resolve(__dirname, "..", "..", "data", "craft-base.json");
 const SEED_MAIN_DIR = path.resolve(__dirname, "..", "..", "data", "main");
 const SEED_MODULES_DIR = path.resolve(__dirname, "..", "..", "data", "modules");
 
@@ -62,8 +62,8 @@ export function ensureDefaultPromptFiles(): void {
 	if (fs.existsSync(SEED_IDENTITY_FILE) && !fs.existsSync(paths.identityPromptFile)) {
 		fs.copyFileSync(SEED_IDENTITY_FILE, paths.identityPromptFile);
 	}
-	if (fs.existsSync(SEED_BASE_FILE) && !fs.existsSync(paths.basePromptFile)) {
-		fs.copyFileSync(SEED_BASE_FILE, paths.basePromptFile);
+	if (fs.existsSync(SEED_CRAFT_BASE_FILE) && !fs.existsSync(paths.craftBasePromptFile)) {
+		fs.copyFileSync(SEED_CRAFT_BASE_FILE, paths.craftBasePromptFile);
 	}
 	seedJsonDir(SEED_MAIN_DIR, paths.mainPromptsDir);
 	seedJsonDir(SEED_MODULES_DIR, paths.modulesDir);
@@ -100,15 +100,15 @@ export function saveRawIdentityPrompt(rawJsonText: string): void {
 	saveRawPromptJsonFile(getYoopPaths().identityPromptFile, "identity", rawJsonText);
 }
 
-export function readBasePrompt(): string {
+export function readCraftBasePrompt(): string {
 	ensureDefaultPromptFiles();
-	const data = readJsonHot(getYoopPaths().basePromptFile);
+	const data = readJsonHot(getYoopPaths().craftBasePromptFile);
 	return data ? asString(data.content).trim() : "";
 }
 
-export function saveRawBasePrompt(rawJsonText: string): void {
+export function saveRawCraftBasePrompt(rawJsonText: string): void {
 	ensureDefaultPromptFiles();
-	saveRawPromptJsonFile(getYoopPaths().basePromptFile, "base", rawJsonText);
+	saveRawPromptJsonFile(getYoopPaths().craftBasePromptFile, "craft-base", rawJsonText);
 }
 
 export function listMainPrompts(): MainPromptPreset[] {
@@ -301,7 +301,7 @@ export function composeSystemPrompt({
 
 	const main = listMainPrompts().find((p) => p.id === mainPromptId);
 	if (main?.useBase) {
-		const baseText = readBasePrompt();
+		const baseText = readCraftBasePrompt();
 		if (baseText) parts.push(baseText);
 	}
 	if (main?.content) parts.push(main.content.trim());

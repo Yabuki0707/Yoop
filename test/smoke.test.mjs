@@ -15,7 +15,7 @@ const {
 	saveTastePrompt,
 	listMainPrompts,
 	listPromptModules,
-	readBasePrompt,
+	readCraftBasePrompt,
 	readIdentityPrompt,
 	readModuleDetail,
 	resolveEffectiveBanWords,
@@ -35,7 +35,7 @@ test("seeds JSON identity, base prompt, main prompts (5), and modules (11 incl. 
 	assert.ok(identity.includes("小说创作搭档yoop"));
 	assert.ok(identity.includes("开启你的Yarn Loop"));
 
-	const base = readBasePrompt();
+	const base = readCraftBasePrompt();
 	assert.ok(!base.includes("你是质量导向的小说"));
 	assert.ok(base.includes("至少 1～3 章的已有前文与剧情大纲"));
 	assert.ok(base.includes("必须得到作者明确同意才算文风校准完毕"));

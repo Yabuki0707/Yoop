@@ -17,7 +17,7 @@ export function getYoopPaths(): YoopPaths {
 		agentDir: path.join(home, "agent"),
 		promptsDir: path.join(home, "prompts"),
 		identityPromptFile: path.join(home, "prompts", "identity.json"),
-		basePromptFile: path.join(home, "prompts", "base.json"),
+		craftBasePromptFile: path.join(home, "prompts", "craft-base.json"),
 		mainPromptsDir: path.join(home, "prompts", "main"),
 		modulesDir: path.join(home, "prompts", "modules"),
 		skillsDir: path.join(home, "skills"),
