@@ -19,7 +19,7 @@ No task is complete until `npm run verify` exits 0.
 | Core | `src/core/` | `node:*`, `src/core/` | Domain types, paths, `.yoop` projects, permissions, fingerprints, prompts, ban-words, i18n |
 | Agent | `src/agent/` | `node:*`, `src/core/`, `src/agent/` | Pi SDK bridge, shared `tool-guard`, session lifecycle, subagent runner |
 | UI | `src/ui/` | `node:*`, `src/core/`, `src/agent/`, `src/ui/` | TUI layout, overlays, tool cards, status bar, menus, thin `app.ts` orchestrator |
-| Data | `data/` | JSON only | Hot-reload seed presets (`main/`, `modules/`) and 17 locales (`i18n/`) |
+| Data | `data/` | JSON & default skills | Hot-reload seed presets (`main/`, `modules/`), default initial skills (`skills/`), `providers.json`, and 17 locales (`i18n/`) |
 
 Hard limits checked automatically:
 - Max 380 lines per `src/**/*.ts` file; split by responsibility before adding features.

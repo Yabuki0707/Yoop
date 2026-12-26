@@ -66,17 +66,24 @@ test("seeds built-in web-search skill into YOOP_HOME, scans shared read-only, an
 
 	// Never seeds into shared dir
 	assert.equal(fs.existsSync(path.join(tmpShared, "web-search")), false);
+	assert.equal(fs.existsSync(path.join(tmpShared, "yoop")), false);
 	assert.equal(fs.existsSync(path.join(tmpHome, "skills", "web-search", "SKILL.md")), true);
 	assert.equal(fs.existsSync(path.join(tmpHome, "skills", "web-search", "scripts", "search.mjs")), true);
+	assert.equal(fs.existsSync(path.join(tmpHome, "skills", "yoop", "SKILL.md")), true);
 
 	const skills = listSkills(tmpProj);
 	const webSearch = skills.find((s) => s.name === "web-search");
+	const yoopSkill = skills.find((s) => s.name === "yoop");
 	const sharedOnly = skills.find((s) => s.name === "shared-only");
 	const overridden = skills.find((s) => s.name === "override-me");
 
 	assert.ok(webSearch);
 	assert.equal(webSearch.source, "global");
 	assert.equal(webSearch.readOnly, false);
+
+	assert.ok(yoopSkill);
+	assert.equal(yoopSkill.source, "global");
+	assert.equal(yoopSkill.readOnly, false);
 
 	assert.ok(sharedOnly);
 	assert.equal(sharedOnly.source, "shared");
@@ -106,6 +113,7 @@ test("composes <available_skills> section and respects disabledSkills", () => {
 		disabledSkills: ["shared-only"],
 	});
 	assert.ok(fullPrompt.includes("<name>web-search</name>"));
+	assert.ok(fullPrompt.includes("<name>yoop</name>"));
 	assert.ok(!fullPrompt.includes("<name>shared-only</name>"));
 });
 
@@ -267,6 +275,29 @@ test("web-search script prioritizes Tavily, falls back to DeepSeek Search API, a
 	});
 	assert.equal(cli.status, 2);
 	assert.ok((cli.stderr + cli.stdout).includes("TAVILY_API_KEY"));
+});
+
+test("yoop SKILL.md documents intro, invocation, customization, repo invariants, and package bundles data/skills", () => {
+	const skillPath = path.resolve("data/skills/yoop/SKILL.md");
+	assert.equal(fs.existsSync(skillPath), true);
+	const raw = fs.readFileSync(skillPath, "utf8");
+	const fm = parseSkillFrontmatter(raw);
+	assert.equal(fm.name, "yoop");
+	assert.ok(fm.description.length > 0 && fm.description.length <= 1024);
+
+	assert.ok(raw.includes("YarnLoop"));
+	assert.ok(raw.includes("yoop --project"));
+	assert.ok(raw.includes("npm run verify"));
+	assert.ok(raw.includes("Ctrl+Q"));
+	assert.ok(raw.includes("~/.yoop"));
+	assert.ok(raw.includes("~/.pi/agent"));
+	assert.ok(raw.includes("web-search"));
+
+	const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf8"));
+	assert.ok(Array.isArray(pkg.files), "package.json should explicitly declare files[]");
+	assert.ok(pkg.files.includes("data"), "package.json files[] must include data (with default skills)");
+	assert.ok(pkg.files.includes("dist"), "package.json files[] must include dist");
+	assert.ok(pkg.files.includes("bin"), "package.json files[] must include bin");
 });
 
 test.after(() => {
