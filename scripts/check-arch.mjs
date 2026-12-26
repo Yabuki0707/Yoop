@@ -170,6 +170,43 @@ if (!fs.existsSync(zhPath)) {
 	}
 }
 
+// 5. Validate data/providers.json covers all 18 groups with valid entries
+const REQUIRED_PROVIDER_GROUPS = [
+	"deepseek", "mimo", "minimax", "glm", "bailian", "kimi",
+	"stepfun", "openrouter", "siliconflow", "opencode", "tencent", "gemini",
+	"volcengine", "ollama", "lmstudio", "magpie", "ccswitch", "custom",
+];
+const VALID_APIS = new Set(["openai-completions", "openai-responses", "anthropic-messages", "google-generative-ai"]);
+const VALID_MODES = new Set(["api", "subscription", "local", "gateway", "custom"]);
+const providersPath = path.join(DATA_DIR, "providers.json");
+if (!fs.existsSync(providersPath)) {
+	errors.push("data/providers.json is missing");
+} else {
+	try {
+		const presets = JSON.parse(fs.readFileSync(providersPath, "utf8"));
+		if (!Array.isArray(presets)) {
+			errors.push("data/providers.json: must be a JSON array");
+		} else {
+			const seenIds = new Set();
+			const seenGroups = new Set();
+			for (const p of presets) {
+				if (!p || typeof p.presetId !== "string" || !p.presetId.trim()) errors.push("data/providers.json: missing presetId");
+				else if (seenIds.has(p.presetId)) errors.push(`data/providers.json: duplicate presetId '${p.presetId}'`);
+				else seenIds.add(p.presetId);
+				if (typeof p?.group === "string") seenGroups.add(p.group);
+				if (!VALID_APIS.has(p?.api)) errors.push(`data/providers.json (${p?.presetId}): invalid api '${p?.api}'`);
+				if (!VALID_MODES.has(p?.mode)) errors.push(`data/providers.json (${p?.presetId}): invalid mode '${p?.mode}'`);
+				if (typeof p?.label !== "string" || !p.label.trim()) errors.push(`data/providers.json (${p?.presetId}): missing label`);
+			}
+			for (const g of REQUIRED_PROVIDER_GROUPS) {
+				if (!seenGroups.has(g)) errors.push(`data/providers.json: missing required group '${g}'`);
+			}
+		}
+	} catch (err) {
+		errors.push(`data/providers.json: invalid JSON (${err.message})`);
+	}
+}
+
 if (errors.length > 0) {
 	console.error(`Architecture check failed (${errors.length} issue${errors.length > 1 ? "s" : ""}):`);
 	for (const err of errors) console.error(`  - ${err}`);

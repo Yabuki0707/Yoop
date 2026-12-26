@@ -9,6 +9,7 @@ import { getPermissionMeta } from "../core/permissions.js";
 import { initYoopProject, isYoopProject, loadProject } from "../core/project.js";
 import { ensureDefaultPromptFiles, getModelSizeHint } from "../core/prompts.js";
 import type { GlobalSettings, LanguageCode, LoadedProject, ModelRef, PermissionState, PermissionTier, PromptState } from "../core/types.js";
+import { createYoopAskUiHandler } from "./ask/runner.js";
 import { buildSlashAutocompleteItems, dispatchSlashCommand } from "./commands.js";
 import { buildMainLayout, makeScrollToEndIndicator, renderHeaderBanner } from "./layout.js";
 import { pickOrCreateProject } from "./menus/project-menu.js";
@@ -277,6 +278,9 @@ export class YoopApp {
 		if (!model) this.appendNotice(this.t("noModelsFound"), "err");
 
 		if (this.modelRuntime && this.overlays) {
+			const askUiHandler = this.tuiLib && this.tui
+				? createYoopAskUiHandler(this.overlays, this.tuiLib, this.tui, () => this.getLang())
+				: undefined;
 			this.agentHandle = await createYoopSession({
 				project,
 				getPromptState: () => this.getEffectivePromptState(),
@@ -286,6 +290,7 @@ export class YoopApp {
 					return await this.overlays!.confirmDialog(title, summary);
 				},
 				subagentManager: this.subagentManager,
+				askUiHandler,
 				onFingerprintEvent: ({ type, path: filePath }) => {
 					const label = type === "STALE" ? this.t("staleWarn") : this.t("unreadWarn");
 					this.appendNotice(`[${label}] ${path.basename(filePath)} — ${this.t("rereadHint")}`, "warn");

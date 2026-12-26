@@ -3,6 +3,7 @@ import { PERMISSION_TIERS } from "../../core/permissions.js";
 import { saveProjectConfig } from "../../core/project.js";
 import { getModelSizeHint } from "../../core/prompts.js";
 import type { PermissionTier, ThinkingLevel } from "../../core/types.js";
+import { runProviderMenu } from "./provider-menu.js";
 import type { MenuContext } from "./types.js";
 
 const THINKING_LEVELS: readonly ThinkingLevel[] = ["off", "minimal", "low", "medium", "high", "xhigh"];
@@ -17,11 +18,18 @@ export async function runModelMenu(ctx: MenuContext): Promise<void> {
 	const models = [...(await modelRuntime.getAvailable())];
 	ctx.setAvailableModels(models);
 
-	const items = models.map((m) => ({
-		value: `${m.provider}\0${m.id}`,
-		label: m.id,
-		description: m.provider,
-	}));
+	const items = [
+		{ value: "__providers__", label: "⚙ 管理厂商 / API 预设 (18 家)", description: "添加密钥 / 订阅 / 本地 / 网关" },
+		...models.map((m) => ({
+			value: `${m.provider}\0${m.id}`,
+			label: m.id,
+			description: m.provider,
+		})),
+	];
+	if (models.length === 0) {
+		await runProviderMenu(ctx);
+		return;
+	}
 	const cur = agentHandle.session.model;
 	const picked = await ctx.overlays.selectMenu(ctx.t("model"), items, {
 		subtitle: cur ? `${cur.provider}/${cur.id}` : "",
@@ -29,6 +37,10 @@ export async function runModelMenu(ctx: MenuContext): Promise<void> {
 		maxVisible: 12,
 	});
 	if (!picked) return;
+	if (picked === "__providers__") {
+		await runProviderMenu(ctx);
+		return;
+	}
 	const [provider, id] = picked.split("\0");
 	if (!provider || !id) return;
 	const target = models.find((m) => m.provider === provider && m.id === id);

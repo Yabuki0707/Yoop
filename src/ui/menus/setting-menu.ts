@@ -3,12 +3,14 @@ import { getYoopPaths, saveGlobalSettings } from "../../core/paths.js";
 import { PERMISSION_TIERS } from "../../core/permissions.js";
 import { getProjectThemeFile } from "../../core/project.js";
 import type { PermissionTier } from "../../core/types.js";
+import { runProviderMenu } from "./provider-menu.js";
 import type { MenuContext } from "./types.js";
 
 export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 	while (true) {
 		const curLang = getLanguageMeta(ctx.getLang());
 		const picked = await ctx.overlays.selectMenu(ctx.t("settings"), [
+			{ value: "providers", label: "模型厂商与 API 预设 (18 家)" },
 			{ value: "ui_lang", label: `${ctx.t("uiLanguage")}：${curLang.nativeName}` },
 			{
 				value: "default_perm",
@@ -22,7 +24,9 @@ export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 		]);
 		if (!picked) return;
 
-		if (picked === "ui_lang") {
+		if (picked === "providers") {
+			await runProviderMenu(ctx);
+		} else if (picked === "ui_lang") {
 			const nextLang = await ctx.overlays.pickLanguage(ctx.t("uiLanguage"), ctx.getLang());
 			if (nextLang) {
 				ctx.globalSettings.uiLanguage = nextLang;

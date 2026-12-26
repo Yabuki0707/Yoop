@@ -39,6 +39,11 @@ export type PiExtensionFactory = (extApi: PiExtensionApi) => void;
 
 export interface PiModelRuntime {
 	getAvailable(): Promise<ModelRef[]>;
+	setRuntimeApiKey?(providerId: string, apiKey: string): Promise<void>;
+	removeRuntimeApiKey?(providerId: string): Promise<void>;
+	registerProvider?(providerId: string, config: unknown): void;
+	unregisterProvider?(providerId: string): void;
+	refresh?(): Promise<unknown>;
 }
 
 export interface PiSessionEvent {
@@ -69,12 +74,18 @@ export interface PiCustomTool<TParams = Record<string, unknown>> {
 	name: string;
 	label: string;
 	description: string;
+	promptSnippet?: string | undefined;
+	promptGuidelines?: string[] | undefined;
 	parameters: unknown;
 	execute(
 		toolCallId: string,
 		params: TParams,
 		signal?: AbortSignal,
-	): Promise<{ content: Array<{ type: "text"; text: string }>; isError?: boolean | undefined }>;
+	): Promise<{
+		content: Array<{ type: "text"; text: string }>;
+		details?: unknown;
+		isError?: boolean | undefined;
+	}>;
 }
 
 export interface PiResourceLoader {
@@ -136,10 +147,12 @@ export interface PiMarkdown extends PiComponent {
 }
 
 export interface PiInput extends PiComponent {
+	focused?: boolean | undefined;
 	onSubmit?: ((value: string) => void) | undefined;
 	onEscape?: (() => void) | undefined;
 	getValue(): string;
 	setValue(value: string): void;
+	handleInput(data: string): void;
 }
 
 export interface PiEditor extends PiComponent {
@@ -265,7 +278,7 @@ export interface PiTuiModule {
 		theme: PiMarkdownTheme,
 		options?: { color?: (s: string) => string; bgColor?: (s: string) => string },
 	) => PiMarkdown;
-	Input: new () => PiInput;
+	Input: new (options?: { prompt?: string; placeholderStyle?: (s: string) => string }) => PiInput;
 	Editor: new (
 		tui: PiTuiAltScreen,
 		theme: PiEditorTheme,
@@ -304,6 +317,7 @@ export interface PiTuiModule {
 		commands: Array<{ name: string; description: string }>,
 		cwd: string,
 	) => unknown;
+	CURSOR_MARKER: string;
 	matchesKey(data: string, key: string): boolean;
 	Key: PiKeyHelpers;
 	visibleWidth(text: string): number;
@@ -313,7 +327,8 @@ export interface PiTuiModule {
 export interface PiTypeBoxModule {
 	Type: {
 		Object(props: Record<string, unknown>): unknown;
-		String(options?: { description?: string }): unknown;
+		Array(item: unknown, options?: { minItems?: number; maxItems?: number }): unknown;
+		String(options?: { description?: string; maxLength?: number }): unknown;
 		Boolean(options?: { description?: string }): unknown;
 		Optional(schema: unknown): unknown;
 	};

@@ -1,10 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadPi, type PiAgentSession, type PiCustomTool, type PiModelRuntime } from "./pi-bridge.js";
+import { ASK_TOOL_NAMES, type AskUiHandler } from "../core/ask-schema.js";
 import { ensureDir, getPiFallbackAgentDir, getYoopPaths, readJsonSafe } from "../core/paths.js";
 import { composeSystemPrompt } from "../core/prompts.js";
 import { getActiveToolNamesForTier } from "../core/permissions.js";
+import { loadConfiguredProviders } from "../core/providers.js";
 import { FileFingerprintStore } from "../core/fingerprint.js";
+import { createAskSuiteToolDefinitions } from "./ask-tools.js";
+import { applyConfiguredProvidersToRuntime } from "./provider-runtime.js";
 import type { SubagentManager } from "./subagents.js";
 import { createSubagentToolDefinition } from "./subagent-tool.js";
 import {
@@ -51,6 +55,7 @@ export async function createYoopModelRuntime(): Promise<YoopModelRuntimeResult> 
 		authPath: paths.authPath,
 		modelsPath: paths.modelsPath,
 	});
+	await applyConfiguredProvidersToRuntime(modelRuntime, loadConfiguredProviders());
 	return { modelRuntime, ...paths };
 }
 
@@ -88,6 +93,7 @@ export interface CreateYoopSessionOptions {
 	getPermissionState: () => PermissionState;
 	onConfirmWrite: (req: ConfirmWriteRequest) => Promise<boolean>;
 	subagentManager?: SubagentManager | undefined;
+	askUiHandler?: AskUiHandler | undefined;
 	onFingerprintEvent?: ((ev: FingerprintGuardEvent) => void) | undefined;
 	onBanWordsWarning?: ((ev: BanWordsWarningEvent) => void) | undefined;
 	modelRuntime: PiModelRuntime;
@@ -156,6 +162,10 @@ export async function createYoopSession(options: CreateYoopSessionOptions): Prom
 		});
 		customTools.push(subTool as PiCustomTool<never>);
 	}
+	if (options.askUiHandler) {
+		const askTools = await createAskSuiteToolDefinitions(options.askUiHandler);
+		for (const tool of askTools) customTools.push(tool as PiCustomTool<never>);
+	}
 
 	const loader = new pi.DefaultResourceLoader({
 		cwd: options.project.root,
@@ -177,10 +187,9 @@ export async function createYoopSession(options: CreateYoopSessionOptions): Prom
 
 	const sessionManager = pi.SessionManager.create(options.project.root, projectSessionDir);
 
-	const registeredTools =
-		customTools.length > 0
-			? ["read", "ls", "find", "grep", "write", "edit", "bash", "subagent"]
-			: ["read", "ls", "find", "grep", "write", "edit", "bash"];
+	const registeredTools = ["read", "ls", "find", "grep", "write", "edit", "bash"];
+	if (options.subagentManager) registeredTools.push("subagent");
+	if (options.askUiHandler) registeredTools.push(...ASK_TOOL_NAMES);
 	const { session } = await pi.createAgentSession({
 		cwd: options.project.root,
 		agentDir: paths.agentDir,
@@ -197,7 +206,7 @@ export async function createYoopSession(options: CreateYoopSessionOptions): Prom
 
 	const syncTools = (): void => {
 		const nextPerm = options.getPermissionState();
-		const nextTools = getActiveToolNamesForTier(nextPerm.tier);
+		const nextTools = getActiveToolNamesForTier(nextPerm.tier, Boolean(options.askUiHandler));
 		session.setActiveToolsByName(nextTools);
 	};
 	syncTools();

@@ -223,8 +223,14 @@ export class OverlayManager {
 		});
 	}
 
+	enqueueModal<T>(fn: () => Promise<T>): Promise<T> {
+		const task = this.confirmQueue.then(fn);
+		this.confirmQueue = task.catch(() => {});
+		return task;
+	}
+
 	confirmDialog(title: string, detailText: string): Promise<boolean> {
-		const task = this.confirmQueue.then(async () => {
+		return this.enqueueModal(async () => {
 			const res = await this.selectMenu(
 				title,
 				[
@@ -239,8 +245,6 @@ export class OverlayManager {
 			);
 			return res === "yes";
 		});
-		this.confirmQueue = task.catch(() => {});
-		return task;
 	}
 
 	showPreview(title: string, content: string): Promise<void> {

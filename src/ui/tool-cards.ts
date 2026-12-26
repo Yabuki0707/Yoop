@@ -79,6 +79,22 @@ export class ToolCardController {
 		if (lower === "subagent") {
 			return `${c.toolTitle("subagent")} ${c.accent(String(args?.role ?? ""))}`;
 		}
+		if (lower === "ask_pick" || lower === "ask_picks") {
+			return `${c.toolTitle(lower)} ${c.toolArg(String(args?.question ?? "").slice(0, 64))}`;
+		}
+		if (lower === "ask_form" || lower === "ask_poll") {
+			const count = Array.isArray(args?.questions) ? args.questions.length : 0;
+			return `${c.toolTitle(lower)} ${c.toolArg(`${count} 题`)}`;
+		}
+		if (lower === "ask_tree") {
+			const count = Array.isArray(args?.nodes) ? args.nodes.length : 0;
+			return `${c.toolTitle("ask_tree")} ${c.toolArg(`决策树 · ${count} 节点`)}`;
+		}
+		if (lower === "ask_table") {
+			const count = Array.isArray(args?.rows) ? args.rows.length : 0;
+			const label = args?.title ? String(args.title).slice(0, 48) : `${count} 行`;
+			return `${c.toolTitle("ask_table")} ${c.toolArg(label)}`;
+		}
 		return c.toolTitle(toolName);
 	}
 
