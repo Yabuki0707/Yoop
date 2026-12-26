@@ -275,11 +275,11 @@ test("web-search script prioritizes Tavily, falls back to DeepSeek Search API, a
 	assert.ok((cli.stderr + cli.stdout).includes("TAVILY_API_KEY"));
 });
 
-test("data/skills excludes yoop skill and package.json bundles data, docs, dist, bin, AGENTS.md", () => {
+test("data/skills excludes yoop skill and package.json bundles data, docs, external-skill, dist, bin, AGENTS.md", () => {
 	assert.equal(fs.existsSync(path.resolve("data/skills/yoop")), false);
 	const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf8"));
 	assert.ok(Array.isArray(pkg.files), "package.json should explicitly declare files[]");
-	for (const entry of ["bin", "dist", "data", "docs", "AGENTS.md"]) {
+	for (const entry of ["bin", "dist", "data", "docs", "external-skill", "AGENTS.md"]) {
 		assert.ok(pkg.files.includes(entry), `package.json files[] must include ${entry}`);
 	}
 });

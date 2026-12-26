@@ -207,8 +207,11 @@ if (!fs.existsSync(providersPath)) {
 	}
 }
 
-// 6. Validate built-in skills under data/skills/
+// 6. Validate built-in skills under data/skills/ (must NOT include external yoop skill)
 const skillsDir = path.join(DATA_DIR, "skills");
+if (fs.existsSync(path.join(skillsDir, "yoop"))) {
+	errors.push("data/skills/yoop must NOT exist; keep external yoop skill under external-skill/yoop/");
+}
 if (fs.existsSync(skillsDir)) {
 	for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
 		if (!entry.isDirectory()) continue;
@@ -226,6 +229,35 @@ if (fs.existsSync(skillsDir)) {
 		}
 		if (!/^name\s*:\s*\S+/m.test(fm[1])) errors.push(`${rel}: frontmatter missing 'name'`);
 		if (!/^description\s*:\s*\S+/m.test(fm[1])) errors.push(`${rel}: frontmatter missing 'description'`);
+	}
+}
+
+// 7. Validate external skills under external-skill/ (Claude Agent Skills spec)
+const externalSkillsDir = path.join(ROOT, "external-skill");
+if (fs.existsSync(externalSkillsDir)) {
+	for (const entry of fs.readdirSync(externalSkillsDir, { withFileTypes: true })) {
+		if (!entry.isDirectory()) continue;
+		const skillMd = path.join(externalSkillsDir, entry.name, "SKILL.md");
+		const rel = path.relative(ROOT, skillMd).replace(/\\/g, "/");
+		if (!fs.existsSync(skillMd)) {
+			errors.push(`external-skill/${entry.name}: missing SKILL.md`);
+			continue;
+		}
+		const raw = fs.readFileSync(skillMd, "utf8");
+		const lines = raw.split(/\r?\n/);
+		if (lines.length > 500) errors.push(`${rel}: ${lines.length} lines exceeds Claude Skill max 500`);
+		const fm = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+		if (!fm) {
+			errors.push(`${rel}: missing YAML frontmatter`);
+			continue;
+		}
+		const nameMatch = fm[1].match(/^name\s*:\s*["']?([^"'\r\n]+)["']?/m);
+		if (!nameMatch || nameMatch[1].trim() !== entry.name) {
+			errors.push(`${rel}: frontmatter 'name' must match directory '${entry.name}'`);
+		}
+		if (!/^description\s*:\s*\S+/m.test(fm[1])) {
+			errors.push(`${rel}: frontmatter missing 'description'`);
+		}
 	}
 }
 

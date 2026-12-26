@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getYoopHome } from "./paths.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -13,6 +12,10 @@ export interface DocIndexEntry {
 
 export function getYoopPackageRoot(): string {
 	return path.resolve(__dirname, "..", "..");
+}
+
+export function getExternalYoopSkillDir(packageRoot: string = getYoopPackageRoot()): string {
+	return path.join(path.resolve(packageRoot), "external-skill", "yoop");
 }
 
 export function getDocIndexEntries(packageRoot: string = getYoopPackageRoot()): DocIndexEntry[] {
@@ -44,34 +47,38 @@ export function getDocIndexEntries(packageRoot: string = getYoopPackageRoot()): 
 
 export interface BuildExternalAgentPromptOptions {
 	packageRoot?: string | undefined;
-	yoopHome?: string | undefined;
 }
 
 export function buildExternalAgentPrompt(options: BuildExternalAgentPromptOptions = {}): string {
 	const packageRoot = path.resolve(options.packageRoot ?? getYoopPackageRoot());
-	const yoopHome = options.yoopHome ?? getYoopHome();
-	const docs = getDocIndexEntries(packageRoot);
-	const agentsMdPath = path.join(packageRoot, "AGENTS.md");
-	const docLines = docs.map((d) => `- ${d.filePath} — ${d.purpose}`);
-	if (fs.existsSync(agentsMdPath)) {
-		docLines.push(`- ${agentsMdPath} — 仓库开发硬约束与验收门禁`);
+	const skillDir = getExternalYoopSkillDir(packageRoot);
+	const skillMd = path.join(skillDir, "SKILL.md");
+	const overviewMd = path.join(skillDir, "references", "overview.md");
+	const docsReadme = path.join(packageRoot, "docs", "README.md");
+
+	const lines = [
+		"请为自己安装并使用 Yoop（YarnLoop）外部调用 Skill，以便后续直接调用 Yoop 或将写作任务委派给它。",
+		"",
+		`Skill 源目录：${skillDir}`,
+		`- 主文件：${skillMd}`,
+		`- 浅层概览（按需阅读）：${overviewMd}`,
+		"",
+		"## 安装步骤",
+		"1. 将整个 `yoop` 文件夹完整复制（或软链接）到**你自己（外部 Agent）**的 skills 目录中，例如：",
+		"   - 通用共享：`~/.agents/skills/yoop`",
+		"   - Claude Code：`~/.claude/skills/yoop`（或项目内 `.claude/skills/yoop`）",
+		"   - 若你使用其他宿主，放到该宿主对应的 skills 目录。",
+		"2. 保持 `SKILL.md` 与 `references/overview.md` 的相对结构不变。",
+		"3. **不要**复制到 `~/.yoop/skills/`（那是 Yoop 自己运行时使用的技能目录，不含此技能）。",
+		"",
+		"## 使用方式",
+		"- 安装后重新加载技能（或直接读取 `SKILL.md`），在需要调用 Yoop 或把小说起草/续写/润色任务当子代理委派给 Yoop 时遵循其中步骤。",
+		"- 只需要了解 Yoop 怎么工作时再读 `references/overview.md`。",
+	];
+
+	if (fs.existsSync(docsReadme)) {
+		lines.push(`- 仅当我明确要求深度定制配置或修改 Yoop 源码时，再去读 ${docsReadme}。`);
 	}
 
-	return [
-		"你需要帮我了解、调用、配置或修改 Yoop（YarnLoop）。在动手前，请先按需读取以下本地文档：",
-		"",
-		`Yoop 包/仓库根目录：${packageRoot}`,
-		`Yoop 全局运行目录：${yoopHome}（可通过环境变量 YOOP_HOME 覆盖）`,
-		"项目元数据目录：<写作项目>/.yoop/（config.json、theme.md、可选 skills/）",
-		"",
-		"## 文档索引",
-		...docLines,
-		"",
-		"## 关键边界（务必遵守）",
-		"- 调用方式：yoop 或 yoop --project <dir>；当前为交互式全屏 TUI，无 --print / -p 非交互模式，请勿在无 TTY 管道里运行期待文本输出。",
-		"- 快捷键：Ctrl+Q（或空输入框 Ctrl+D / /quit）退出，Esc 中断/取消；禁止重新绑定任何 Ctrl+C 快捷键。",
-		"- 数据隔离：严禁修改 ~/.pi/agent/（仅只读回退）；Yoop 只写 ~/.yoop/ 与 <项目>/.yoop/。",
-		"- 配置优先：自定义提示词、模块、禁词、Skills、厂商优先修改热加载文件（见 docs/customization.md）。",
-		"- 源码改动：先读 AGENTS.md 与 docs/architecture.md，遵循 TDD，完成后必须在仓库根目录运行 npm run verify 且退出码为 0。",
-	].join("\n");
+	return lines.join("\n");
 }

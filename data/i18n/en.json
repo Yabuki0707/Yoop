@@ -19,7 +19,7 @@
   "cmd_branch": "Branch / rewind story",
   "cmd_compact": "Compact novel context",
   "cmd_retry": "Retry last turn",
-  "cmd_agent-prompt": "External agent prompt & docs index",
+  "cmd_agent-prompt": "Prompt for external agents to install & use yoop skill",
   "cmd_help": "Help",
   "cmd_quit": "Quit",
   "selectProject": "Select project",

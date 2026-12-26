@@ -36,7 +36,7 @@ yoop -h, --help       # 查看命令行帮助
 | `/project` | 切换或新建项目（桌面 / 文档 / 指定目录 / 原生目录选择器） |
 | `/setting` | 厂商预设、17 种界面语言、默认权限、外部编辑器、关键路径 |
 | `/retry` / `/retry fallback` | 重试上次请求；带 `fallback`（或 `-f`）临时切备用模型接力，结束后必切回主模型 |
-| `/agent-prompt` | 展示面向外部 Agent 的提示词与文档索引 |
+| `/agent-prompt` | 生成让外部 Agent 安装并使用 `external-skill/yoop` 的提示词 |
 | `/new` | 开启全新会话 |
 | `/help` / `/quit` | 查看帮助 / 退出 |
 

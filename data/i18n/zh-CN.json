@@ -19,7 +19,7 @@
   "cmd_branch": "故事分支 / 回退重写",
   "cmd_compact": "小说压缩上下文",
   "cmd_retry": "重试上次请求",
-  "cmd_agent-prompt": "生成外部 Agent 提示词与文档索引",
+  "cmd_agent-prompt": "外部 Agent 安装并使用 yoop skill 提示词",
   "cmd_help": "帮助",
   "cmd_quit": "退出",
   "selectProject": "选择项目",
