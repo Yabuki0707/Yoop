@@ -21,7 +21,7 @@ No task is complete until `npm run verify` exits 0.
 | UI | `src/ui/` | `node:*`, `src/core/`, `src/agent/`, `src/ui/` | TUI layout, overlays, tool cards, status bar, menus, thin `app.ts` orchestrator |
 | Data | `data/` | JSON & default skills | Hot-reload seed presets (`main/`, `modules/`), default initial skill (`skills/web-search/`), `providers.json`, and 17 locales (`i18n/`) |
 | Docs | `docs/` | Markdown | External-agent/user docs index (`README.md`, `usage.md`, `customization.md`, `architecture.md`) |
-| External Skill | `external-skill/` | Claude Skill | Standalone `external-skill/yoop/` (`SKILL.md` + `references/overview.md`) for other agents; NEVER place in `data/skills/`; surfaced via `/agent-prompt` |
+| External Skill | `external-skill/` | Claude Skill | Standalone `external-skill/yoop/SKILL.md` for other agents; NEVER place in `data/skills/`; surfaced via `/agent-prompt` |
 
 Hard limits checked automatically:
 - Max 380 lines per `src/**/*.ts` file; split by responsibility before adding features.
