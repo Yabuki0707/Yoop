@@ -13,6 +13,7 @@ export interface BuiltLayout {
 	headerBox: PiContainer;
 	transcript: PiContainer;
 	subagentContainer: PiContainer;
+	promptContainer: PiContainer;
 	editor: PiEditor;
 }
 
@@ -38,11 +39,13 @@ export function buildMainLayout(
 	});
 
 	const subagentContainer = new tuiLib.Container();
+	const promptContainer = new tuiLib.Container();
 	const editor = new tuiLib.Editor(tui, createEditorTheme(), { paddingX: 1, autocompleteMaxVisible: 8 });
 	editor.onSubmit = onSubmit;
 
 	const dock = new tuiLib.VStack([
 		{ component: subagentContainer, shrink: 1, minSize: 0 },
+		{ component: promptContainer, shrink: 1, minSize: 0 },
 		{ component: editor, shrink: 1, minSize: 3 },
 		{ component: statusBar, shrink: 0, minSize: 1 },
 	]);
@@ -52,7 +55,7 @@ export function buildMainLayout(
 	]);
 	tui.setLayoutRoot(root);
 
-	return { headerBox, transcript, subagentContainer, editor };
+	return { headerBox, transcript, subagentContainer, promptContainer, editor };
 }
 
 export function renderHeaderBanner(

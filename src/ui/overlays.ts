@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type {
 	PiComponent,
+	PiContainer,
 	PiEditor,
 	PiSelectItem,
 	PiSelectList,
@@ -12,6 +13,7 @@ import type {
 import { LANGUAGES } from "../core/i18n.js";
 import { getYoopPaths } from "../core/paths.js";
 import type { LanguageCode } from "../core/types.js";
+import { runDockedConfirm } from "./docked-prompt.js";
 import {
 	editPromptFileModal,
 	editTextInlineModal,
@@ -43,6 +45,7 @@ export interface OverlayManagerDeps {
 	tui: PiTuiAltScreen;
 	terminal: PiTerminal;
 	mainEditor: PiEditor;
+	promptDock?: PiContainer | undefined;
 	isRunning: () => boolean;
 	t: (key: string) => string;
 	getExternalEditor: () => string;
@@ -299,22 +302,40 @@ export class OverlayManager {
 		return task;
 	}
 
+	openDocked(component: PiComponent): { close: () => void } {
+		const dock = this.deps.promptDock;
+		if (!dock) {
+			return this.openOverlay(component, { width: "82%", minWidth: 50, maxHeight: "86%" });
+		}
+		this.activeOverlayCount++;
+		dock.clear();
+		dock.addChild(component);
+		this.deps.tui.requestRender();
+		return {
+			close: () => {
+				dock.clear();
+				this.activeOverlayCount = Math.max(0, this.activeOverlayCount - 1);
+				if (this.activeOverlayCount === 0 && this.deps.isRunning()) {
+					this.deps.tui.setFocus(this.deps.mainEditor);
+				}
+				this.deps.tui.requestRender();
+			},
+		};
+	}
+
 	confirmDialog(title: string, detailText: string): Promise<boolean> {
-		return this.enqueueModal(async () => {
-			const res = await this.selectMenu(
+		return this.enqueueModal(() =>
+			runDockedConfirm({
+				tuiLib: this.deps.tuiLib,
+				tui: this.deps.tui,
+				openDocked: (comp) => this.openDocked(comp),
 				title,
-				[
-					{ value: "yes", label: this.deps.t("allow") },
-					{ value: "no", label: this.deps.t("deny") },
-				],
-				{
-					subtitle: detailText,
-					footerHint: this.deps.t("hintConfirm"),
-					width: "58%",
-				},
-			);
-			return res === "yes";
-		});
+				detailText,
+				allowLabel: this.deps.t("allow"),
+				denyLabel: this.deps.t("deny"),
+				footerHint: this.deps.t("hintConfirm"),
+			}),
+		);
 	}
 
 	showPreview(title: string, content: string): Promise<void> {

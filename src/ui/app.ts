@@ -144,7 +144,7 @@ export class YoopApp {
 		this.refreshAutocomplete();
 
 		this.overlays = new OverlayManager({
-			tuiLib, tui, terminal, mainEditor: this.editor, isRunning: () => this.isRunning,
+			tuiLib, tui, terminal, mainEditor: this.editor, promptDock: layout.promptContainer, isRunning: () => this.isRunning,
 			t: (key) => this.t(key), getExternalEditor: () => this.globalSettings.externalEditor,
 			appendNotice: (msg, level) => this.appendNotice(msg, level),
 		});

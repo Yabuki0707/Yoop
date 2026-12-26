@@ -11,7 +11,7 @@ import type {
 	AskUiHandler,
 } from "../../core/ask-schema.js";
 import type { LanguageCode } from "../../core/types.js";
-import { makeOverlayCard } from "../overlay-modals.js";
+import { makeDockedCard } from "../docked-prompt.js";
 import type { OverlayManager } from "../overlays.js";
 import { FormComponent } from "./form.js";
 import { askT } from "./i18n.js";
@@ -96,15 +96,13 @@ function mountAskOverlay<T>(
 					invalidate() {},
 					render: (w) => widget.render(w),
 				};
-				const card = makeOverlayCard(tuiLib, title, "", inner, "");
-				overlayHandle = overlays.openOverlay(card, {
-					width: "82%",
-					minWidth: 50,
-					maxHeight: "86%",
-				});
+				const card = makeDockedCard(tuiLib, title, "", inner, "");
+				overlayHandle = overlays.openDocked(card);
 				tui.setFocus(null);
 				tui.requestRender();
 				removeListener = tui.addInputListener((data) => {
+					if (tuiLib.isKeyRelease?.(data)) return { consume: true };
+					if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("c"))) return { consume: true };
 					widget.handleInput(data);
 					tui.requestRender();
 					return { consume: true };
