@@ -80,6 +80,7 @@ export interface GlobalSettings {
 	subagentModel?: string | undefined;
 	fallbackProvider?: string | undefined;
 	fallbackModel?: string | undefined;
+	disabledSkills?: string[] | undefined;
 	defaultThinkingLevel: ThinkingLevel;
 	externalEditor: string;
 }
@@ -108,10 +109,23 @@ export interface YoopPaths {
 	promptsDir: string;
 	mainPromptsDir: string;
 	modulesDir: string;
+	skillsDir: string;
 	tasteFile: string;
 	settingsFile: string;
 	recentFile: string;
 	sessionsDir: string;
+}
+
+export type SkillSource = "project" | "global" | "shared";
+
+export interface SkillRecord {
+	name: string;
+	description: string;
+	filePath: string;
+	baseDir: string;
+	source: SkillSource;
+	readOnly: boolean;
+	disableModelInvocation: boolean;
 }
 
 export interface ContentFingerprint {
@@ -174,6 +188,7 @@ export interface PromptState {
 	moduleOptions: ModuleOptions;
 	defaultCotLanguage: LanguageCode;
 	themeText: string;
+	disabledSkills?: string[] | undefined;
 }
 
 export interface ModelRef {

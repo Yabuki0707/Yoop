@@ -10,6 +10,7 @@
   "cmd_thinking": "Thinking level",
   "cmd_mode": "Permissions",
   "cmd_prompt": "Prompts",
+  "cmd_skills": "Skills",
   "cmd_agents": "Subagents",
   "cmd_project": "Switch / new project",
   "cmd_setting": "Settings",

@@ -135,6 +135,7 @@ export async function createYoopSession(options: CreateYoopSessionOptions): Prom
 			defaultCotLanguage: ps.defaultCotLanguage,
 			themeText: ps.themeText,
 			projectRoot: options.project.root,
+			disabledSkills: ps.disabledSkills,
 		});
 	};
 

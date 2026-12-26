@@ -10,6 +10,7 @@
   "cmd_thinking": "思考強度",
   "cmd_mode": "權限檔位",
   "cmd_prompt": "提示詞編排",
+  "cmd_skills": "技能（Skills）管理",
   "cmd_agents": "子代理",
   "cmd_project": "切換 / 新建專案",
   "cmd_setting": "設定",

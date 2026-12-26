@@ -9,6 +9,7 @@ import { loadGlobalSettings } from "../core/paths.js";
 import { getPermissionMeta } from "../core/permissions.js";
 import { initYoopProject, isYoopProject, loadProject } from "../core/project.js";
 import { ensureDefaultPromptFiles, getModelSizeHint } from "../core/prompts.js";
+import { ensureDefaultSkills } from "../core/skills.js";
 import type { GlobalSettings, LanguageCode, LoadedProject, ModelRef, PermissionState, PermissionTier, PromptState } from "../core/types.js";
 import { buildSlashAutocompleteItems, dispatchSlashCommand } from "./commands.js";
 import { bindAppShortcuts } from "./ctrl-c.js";
@@ -123,6 +124,7 @@ export class YoopApp {
 
 	async init(): Promise<void> {
 		ensureDefaultPromptFiles();
+		ensureDefaultSkills();
 		const tuiLib = await loadTui();
 		this.tuiLib = tuiLib;
 		const terminal = new tuiLib.ProcessTerminal();
@@ -326,6 +328,17 @@ export class YoopApp {
 		});
 	}
 
+	private async sendUserPrompt(text: string): Promise<void> {
+		if (this.isBusy) return this.appendNotice(this.t("generating"), "warn");
+		if (!this.agentHandle) return this.appendNotice(this.t("modelNotReady"), "err");
+		this.lastUserPrompt = text;
+		this.editor?.addToHistory(text);
+		if (this.transcript && this.tuiLib && this.tui) {
+			appendUserMessageToTranscript(this.tuiLib, this.tui, this.transcript, text);
+		}
+		await this.runBusy(() => this.agentHandle!.session.prompt(text));
+	}
+
 	private async handleSubmit(rawText: string): Promise<void> {
 		const text = rawText.trim();
 		if (!text) return;
@@ -335,6 +348,7 @@ export class YoopApp {
 				onRestartProject: async (file) => { if (this.project) await this.startSessionForProject(this.project, file); },
 				onRetry: (fb) => this.handleRetry(fb),
 				onCompact: (extra) => this.handleCompact(extra),
+				onSendPrompt: (promptText) => this.sendUserPrompt(promptText),
 				onAfterBranch: (editorText) => {
 					if (!this.transcript || !this.tuiLib || !this.tui) return;
 					replaySessionAfterBranch({
@@ -345,15 +359,7 @@ export class YoopApp {
 			});
 			return;
 		}
-		if (this.isBusy) return this.appendNotice(this.t("generating"), "warn");
-		if (!this.agentHandle) return this.appendNotice(this.t("modelNotReady"), "err");
-
-		this.lastUserPrompt = text;
-		this.editor?.addToHistory(text);
-		if (this.transcript && this.tuiLib && this.tui) {
-			appendUserMessageToTranscript(this.tuiLib, this.tui, this.transcript, text);
-		}
-		await this.runBusy(() => this.agentHandle!.session.prompt(text));
+		await this.sendUserPrompt(text);
 	}
 
 	quit(): void {

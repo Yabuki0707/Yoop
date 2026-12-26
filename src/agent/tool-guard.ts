@@ -1,6 +1,8 @@
 import type { FileFingerprintStore } from "../core/fingerprint.js";
 import { evaluateToolPermission, resolveToolPath } from "../core/permissions.js";
+import { isPathInside } from "../core/project.js";
 import { resolveEffectiveBanWords, scanTextForBanWords } from "../core/prompts.js";
+import { getAllowedSkillReadRoots } from "../core/skills.js";
 import type { PermissionState, PromptState } from "../core/types.js";
 import type {
 	PiContentPart,
@@ -57,6 +59,7 @@ export async function evaluateToolCallGuard(
 		input: event.input,
 		tier: perm.tier,
 		projectRoot: ctx.projectRoot,
+		extraReadRoots: getAllowedSkillReadRoots(ctx.projectRoot),
 	});
 	if (verdict.action === "block") {
 		return { block: true, reason: verdict.reason };
@@ -120,6 +123,7 @@ export async function evaluateToolResultGuard(
 	if (!target) return undefined;
 
 	if (toolName === "read") {
+		if (!isPathInside(target, ctx.projectRoot)) return undefined;
 		const entry = ctx.fingerprintStore.recordFromDisk(target);
 		if (entry && Array.isArray(event.content)) {
 			return {

@@ -1,5 +1,5 @@
 import { getLanguageMeta } from "../../core/i18n.js";
-import { getYoopPaths, saveGlobalSettings } from "../../core/paths.js";
+import { getSharedAgentsSkillsDir, getYoopPaths, saveGlobalSettings } from "../../core/paths.js";
 import { PERMISSION_TIERS } from "../../core/permissions.js";
 import { getProjectThemeFile } from "../../core/project.js";
 import type { PermissionTier } from "../../core/types.js";
@@ -66,6 +66,8 @@ export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 					`- ${paths.home}`,
 					`- ${paths.mainPromptsDir}`,
 					`- ${paths.modulesDir}`,
+					`- ${paths.skillsDir}`,
+					`- ${getSharedAgentsSkillsDir()} (只读共享)`,
 					`- ${paths.tasteFile}`,
 					`- ${project?.root ?? "-"}`,
 					`- ${project ? getProjectThemeFile(project.root) : "-"}`,

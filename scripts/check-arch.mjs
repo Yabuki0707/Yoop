@@ -207,6 +207,28 @@ if (!fs.existsSync(providersPath)) {
 	}
 }
 
+// 6. Validate built-in skills under data/skills/
+const skillsDir = path.join(DATA_DIR, "skills");
+if (fs.existsSync(skillsDir)) {
+	for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
+		if (!entry.isDirectory()) continue;
+		const skillMd = path.join(skillsDir, entry.name, "SKILL.md");
+		const rel = path.relative(ROOT, skillMd).replace(/\\/g, "/");
+		if (!fs.existsSync(skillMd)) {
+			errors.push(`data/skills/${entry.name}: missing SKILL.md`);
+			continue;
+		}
+		const raw = fs.readFileSync(skillMd, "utf8");
+		const fm = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+		if (!fm) {
+			errors.push(`${rel}: missing YAML frontmatter`);
+			continue;
+		}
+		if (!/^name\s*:\s*\S+/m.test(fm[1])) errors.push(`${rel}: frontmatter missing 'name'`);
+		if (!/^description\s*:\s*\S+/m.test(fm[1])) errors.push(`${rel}: frontmatter missing 'description'`);
+	}
+}
+
 if (errors.length > 0) {
 	console.error(`Architecture check failed (${errors.length} issue${errors.length > 1 ? "s" : ""}):`);
 	for (const err of errors) console.error(`  - ${err}`);

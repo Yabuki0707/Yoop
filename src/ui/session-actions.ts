@@ -125,6 +125,7 @@ export function readEffectivePromptState(
 		moduleOptions,
 		defaultCotLanguage: globalSettings.defaultCotLanguage,
 		themeText,
+		disabledSkills: globalSettings.disabledSkills ?? [],
 	};
 }
 

@@ -1,9 +1,11 @@
+import { listSkills } from "../core/skills.js";
 import { runAgentsMenu } from "./menus/agents-menu.js";
 import { runModeMenu, runModelMenu, runThinkingMenu } from "./menus/model-menu.js";
 import { pickOrCreateProject } from "./menus/project-menu.js";
 import { runPromptMenu } from "./menus/prompt-menu.js";
 import { runBranchMenu, runResumeMenu } from "./menus/session-menu.js";
 import { runSettingMenu } from "./menus/setting-menu.js";
+import { buildSkillInvocationPrompt, runSkillMenu } from "./menus/skill-menu.js";
 import type { MenuContext } from "./menus/types.js";
 
 export const SLASH_COMMANDS = [
@@ -11,6 +13,7 @@ export const SLASH_COMMANDS = [
 	"thinking",
 	"mode",
 	"prompt",
+	"skills",
 	"agents",
 	"resume",
 	"branch",
@@ -33,6 +36,7 @@ export interface CommandHandlers {
 	onRetry: (useFallback: boolean) => Promise<void>;
 	onCompact: (extra: string) => Promise<void>;
 	onAfterBranch: (editorText?: string) => void;
+	onSendPrompt: (text: string) => Promise<void>;
 }
 
 export async function dispatchSlashCommand(
@@ -48,6 +52,7 @@ export async function dispatchSlashCommand(
 	if (cmd === "help") {
 		const help = [
 			...SLASH_COMMANDS.filter((n) => n !== "help").map((n) => `- \`/${n}\`　${ctx.t(`cmd_${n}`)}`),
+			"- `/skill:<名称> [任务]`　直接调用指定 Skill",
 			"",
 			ctx.t("helpKeys"),
 		].join("\n");
@@ -57,6 +62,19 @@ export async function dispatchSlashCommand(
 	if (cmd === "thinking") return await runThinkingMenu(ctx);
 	if (cmd === "mode") return await runModeMenu(ctx);
 	if (cmd === "prompt") return await runPromptMenu(ctx);
+	if (cmd === "skills" || cmd === "skill") {
+		return await runSkillMenu(ctx, handlers.onSendPrompt);
+	}
+	if (cmd.startsWith("skill:")) {
+		const skillName = rawCmd.slice("skill:".length).trim();
+		const target = listSkills(ctx.getProject()?.root).find((s) => s.name.toLowerCase() === skillName.toLowerCase());
+		if (!target) {
+			ctx.appendNotice(`未找到 Skill：${skillName}（可用 /skills 查看全部）`, "warn");
+			return;
+		}
+		await handlers.onSendPrompt(buildSkillInvocationPrompt(target, argText));
+		return;
+	}
 	if (cmd === "agents" || cmd === "agent") return await runAgentsMenu(ctx);
 	if (cmd === "resume") {
 		return await runResumeMenu(ctx, (file) => handlers.onRestartProject(file));

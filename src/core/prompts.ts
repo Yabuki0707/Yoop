@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ensureDir, getYoopPaths } from "./paths.js";
 import { getLanguageMeta } from "./i18n.js";
+import { formatSkillsPromptSection, listSkills } from "./skills.js";
 import {
 	formatBanWordsListText,
 	getBanWordsConfigFromModules,
@@ -281,6 +282,7 @@ export interface ComposeSystemPromptParams {
 	defaultCotLanguage?: LanguageCode | undefined;
 	themeText?: string | undefined;
 	projectRoot?: string | undefined;
+	disabledSkills?: readonly string[] | undefined;
 }
 
 export function composeSystemPrompt({
@@ -290,6 +292,7 @@ export function composeSystemPrompt({
 	defaultCotLanguage = "zh-CN",
 	themeText = "",
 	projectRoot = "",
+	disabledSkills = [],
 }: ComposeSystemPromptParams): string {
 	ensureDefaultPromptFiles();
 	const parts: string[] = [];
@@ -331,6 +334,11 @@ export function composeSystemPrompt({
 	}
 	if (projectRoot) {
 		parts.push(`当前写作项目目录：${path.resolve(projectRoot)}\n你仅可在当前项目目录内按权限进行文件操作。`);
+	}
+
+	const skillsSection = formatSkillsPromptSection(listSkills(projectRoot || undefined), disabledSkills);
+	if (skillsSection) {
+		parts.push(skillsSection);
 	}
 
 	return parts.join("\n\n---\n\n");

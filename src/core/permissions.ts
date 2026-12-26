@@ -43,6 +43,7 @@ export interface EvaluatePermissionParams {
 	input?: Record<string, unknown> | undefined;
 	tier: PermissionTier;
 	projectRoot: string;
+	extraReadRoots?: readonly string[] | undefined;
 }
 
 export function evaluateToolPermission({
@@ -50,6 +51,7 @@ export function evaluateToolPermission({
 	input,
 	tier,
 	projectRoot,
+	extraReadRoots,
 }: EvaluatePermissionParams): ToolPermissionVerdict {
 	const name = String(toolName || "").toLowerCase();
 
@@ -75,7 +77,12 @@ export function evaluateToolPermission({
 
 	if (name === "read" || name === "ls" || name === "find" || name === "grep") {
 		const target = resolveToolPath(input?.path, projectRoot);
-		if (target && !isPathInside(target, projectRoot)) {
+		const insideProject = target ? isPathInside(target, projectRoot) : true;
+		const insideExtraRead =
+			target && Array.isArray(extraReadRoots)
+				? extraReadRoots.some((root) => isPathInside(target, root))
+				: false;
+		if (target && !insideProject && !insideExtraRead) {
 			return { action: "block", reason: `越界访问：${target}` };
 		}
 		return { action: "allow" };

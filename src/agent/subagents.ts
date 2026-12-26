@@ -205,6 +205,7 @@ export class SubagentManager {
 				defaultCotLanguage: ps.defaultCotLanguage,
 				themeText: ps.themeText,
 				projectRoot: opts.project.root,
+				disabledSkills: ps.disabledSkills,
 			});
 			const modeLine = effectiveReadOnly
 				? "你当前为只读模式，不得尝试写入或修改文件。"

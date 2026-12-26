@@ -18,11 +18,18 @@ export function getYoopPaths(): YoopPaths {
 		promptsDir: path.join(home, "prompts"),
 		mainPromptsDir: path.join(home, "prompts", "main"),
 		modulesDir: path.join(home, "prompts", "modules"),
+		skillsDir: path.join(home, "skills"),
 		tasteFile: path.join(home, "prompts", "taste.md"),
 		settingsFile: path.join(home, "settings.json"),
 		recentFile: path.join(home, "recent.json"),
 		sessionsDir: path.join(home, "sessions"),
 	};
+}
+
+export function getSharedAgentsSkillsDir(): string {
+	return process.env.YOOP_SHARED_SKILLS_DIR
+		? path.resolve(process.env.YOOP_SHARED_SKILLS_DIR)
+		: path.join(os.homedir(), ".agents", "skills");
 }
 
 export function getPiFallbackAgentDir(): string {
@@ -83,6 +90,7 @@ export function loadGlobalSettings(): GlobalSettings {
 		subagentModel: undefined,
 		fallbackProvider: undefined,
 		fallbackModel: undefined,
+		disabledSkills: [],
 		defaultThinkingLevel: "medium",
 		externalEditor: process.env.EDITOR || (process.platform === "win32" ? "notepad" : "vi"),
 	};
