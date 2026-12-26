@@ -43,22 +43,14 @@ function makeFakeTui() {
 	return { added, transcript, tuiLib, tui, toolCards };
 }
 
-test("CtrlCGuard aborts when busy, clears editor when non-empty, and double-presses to quit when idle", () => {
-	const g = new CtrlCGuard(2000);
-	assert.equal(g.handle({ isBusy: true, hasRunningSubagents: false, hasEditorText: false, now: 100 }), "abort");
-	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: true, hasEditorText: false, now: 200 }), "abort");
-	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: false, hasEditorText: true, now: 300 }), "clear_editor");
-
-	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: false, hasEditorText: false, now: 1000 }), "warn_exit");
-	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: false, hasEditorText: false, now: 2500 }), "quit");
-
-	// Expired window requires another warn_exit
-	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: false, hasEditorText: false, now: 10000 }), "warn_exit");
-	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: false, hasEditorText: false, now: 12500 }), "warn_exit");
-
-	// reset() cancels pending exit
+test("CtrlCGuard aborts only when busy or subagents running, and never quits or clears editor when idle", () => {
+	const g = new CtrlCGuard();
+	assert.equal(g.handle({ isBusy: true, hasRunningSubagents: false }), "abort");
+	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: true }), "abort");
+	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: false }), "noop");
+	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: false }), "noop");
 	g.reset();
-	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: false, hasEditorText: false, now: 12600 }), "warn_exit");
+	assert.equal(g.handle({ isBusy: false, hasRunningSubagents: false }), "noop");
 });
 
 test("classifyProviderError detects content filter, auth, rate limit, and network errors", () => {

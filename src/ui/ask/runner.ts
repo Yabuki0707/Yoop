@@ -105,10 +105,6 @@ function mountAskOverlay<T>(
 				tui.setFocus(null);
 				tui.requestRender();
 				removeListener = tui.addInputListener((data) => {
-					if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("c"))) {
-						finish(null);
-						return { consume: true };
-					}
 					widget.handleInput(data);
 					tui.requestRender();
 					return { consume: true };

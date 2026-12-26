@@ -2,8 +2,38 @@ import path from "node:path";
 import { loadRecentProjects, resolveUserSpecialDir } from "../../core/paths.js";
 import { initYoopProject, isYoopProject, loadProject } from "../../core/project.js";
 import type { PiSelectItem } from "../../agent/pi-bridge.js";
+import { normalizePickedPath, pickDirectoryNative } from "../folder-picker.js";
 import { shortPath } from "../theme.js";
 import type { MenuContext } from "./types.js";
+
+async function pickDirectory(ctx: MenuContext, title: string): Promise<string | null> {
+	const mode = await ctx.overlays.selectMenu(
+		title,
+		[
+			{ value: "dialog", label: "📁 系统文件管理器选择", description: "弹出系统文件夹选择窗口" },
+			{ value: "input", label: "⌨ 手动输入路径", description: "直接输入或粘贴路径（支持 ~/...）" },
+		],
+		{ width: "68%" },
+	);
+	if (!mode) return null;
+
+	if (mode === "dialog") {
+		const res = pickDirectoryNative({ title });
+		ctx.updateStatusBar();
+		if (res.ok) return res.path;
+		if (!res.cancelled) ctx.appendNotice(`打开文件管理器失败：${res.error}`, "err");
+		return null;
+	}
+
+	const raw = await ctx.overlays.promptTextInput(title, {
+		subtitle: "直接输入或粘贴路径（支持 ~/...，自动去掉引号）",
+	});
+	const normalized = normalizePickedPath(raw);
+	if (raw !== null && !normalized) {
+		ctx.appendNotice("路径为空", "warn");
+	}
+	return normalized;
+}
 
 export async function pickOrCreateProject(
 	ctx: MenuContext,
@@ -73,7 +103,7 @@ export async function pickOrCreateProject(
 		}
 
 		if (choice === "__create_custom__") {
-			const parentDir = await ctx.overlays.promptTextInput(ctx.t("parentDir"), { initialValue: cwd });
+			const parentDir = await pickDirectory(ctx, ctx.t("parentDir"));
 			if (!parentDir) continue;
 			const name = await ctx.overlays.promptTextInput(ctx.t("projectName"), { subtitle: parentDir });
 			if (!name) continue;
@@ -98,9 +128,8 @@ export async function pickOrCreateProject(
 		}
 
 		if (choice === "__open_custom__") {
-			const dir = await ctx.overlays.promptTextInput(ctx.t("projectPath"), { initialValue: cwd });
-			if (!dir) continue;
-			const abs = path.resolve(dir);
+			const abs = await pickDirectory(ctx, ctx.t("projectPath"));
+			if (!abs) continue;
 			if (!isYoopProject(abs)) {
 				initYoopProject(abs, { permission: ctx.globalSettings.defaultPermission });
 			}

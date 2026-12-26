@@ -85,8 +85,7 @@ export async function showPreviewModal(host: ModalHost, title: string, content: 
 		const removeListener = tui.addInputListener((data) => {
 			if (
 				tuiLib.matchesKey(data, tuiLib.Key.enter) ||
-				tuiLib.matchesKey(data, tuiLib.Key.escape) ||
-				tuiLib.matchesKey(data, tuiLib.Key.ctrl("c"))
+				tuiLib.matchesKey(data, tuiLib.Key.escape)
 			) {
 				close();
 				return { consume: true };
@@ -145,10 +144,7 @@ export async function editTextInlineModal(
 				finish(ed.getText());
 				return { consume: true };
 			}
-			if (
-				tuiLib.matchesKey(data, tuiLib.Key.escape) ||
-				tuiLib.matchesKey(data, tuiLib.Key.ctrl("c"))
-			) {
+			if (tuiLib.matchesKey(data, tuiLib.Key.escape)) {
 				finish(null);
 				return { consume: true };
 			}

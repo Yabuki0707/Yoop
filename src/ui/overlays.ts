@@ -154,10 +154,6 @@ export class OverlayManager {
 						tui.requestRender();
 						return { consume: true };
 					}
-					if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("c"))) {
-						finish(null);
-						return { consume: true };
-					}
 					setTimeout(() => {
 						if (!done) {
 							selectList.setFilter(searchInput.getValue());
@@ -168,10 +164,6 @@ export class OverlayManager {
 				});
 			} else {
 				removeListener = tui.addInputListener((data) => {
-					if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("c"))) {
-						finish(null);
-						return { consume: true };
-					}
 					if (opts.onKey) {
 						const res = opts.onKey(data, selectList);
 						if (res?.consume) {
@@ -211,15 +203,9 @@ export class OverlayManager {
 				overlay.close();
 				resolve(val);
 			};
-			const removeListener = tui.addInputListener((data) => {
-				if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("c"))) {
-					finish(null);
-					return { consume: true };
-				}
-				return undefined;
-			});
 			input.onSubmit = (val) => finish(val.trim());
 			input.onEscape = () => finish(null);
+			const removeListener = () => {};
 		});
 	}
 
