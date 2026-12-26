@@ -122,6 +122,7 @@ export interface PiKeyHelpers {
 	down: string;
 	enter: string;
 	escape: string;
+	space: string;
 	pageDown: string;
 	pageUp: string;
 }
@@ -192,6 +193,7 @@ export interface PiTuiModule {
 	CURSOR_MARKER: string;
 	matchesKey(data: string, key: string): boolean;
 	isKeyRelease?: ((data: string) => boolean) | undefined;
+	isKeyRepeat?: ((data: string) => boolean) | undefined;
 	Key: PiKeyHelpers;
 	visibleWidth(text: string): number;
 	truncateToWidth(text: string, width: number, ellipsis: string): string;

@@ -139,3 +139,30 @@ test("searchable selectMenu does not reset selection on unrelated mouse/focus ev
 	const picked = await promise;
 	assert.equal(picked, "uuid-2");
 });
+
+test("selectMenu supports Space (legacy and Kitty CSI-u) for confirm and onKey toggle incl. searchable", async () => {
+	const tuiLib = await loadTui();
+	const tui = createFakeTui(tuiLib);
+	const mgr = makeManager(tuiLib, tui);
+
+	// Plain menu: Kitty Space confirms current item
+	const p1 = mgr.selectMenu("普通菜单", ITEMS);
+	tui.emit("\x1b[1;1B");
+	tui.emit("\x1b[1;1:3B");
+	tui.emit("\x1b[32;1u");
+	assert.equal(await p1, "uuid-2");
+
+	// Searchable menu with onKey: Kitty Space toggles when search input is empty
+	const p2 = mgr.selectMenu("技能", ITEMS, {
+		searchable: true,
+		onKey: (data, list) => {
+			if (tuiLib.matchesKey(data, tuiLib.Key.space)) {
+				const sel = list.getSelectedItem();
+				return sel ? { finish: `toggle:${sel.value}` } : { consume: true };
+			}
+			return undefined;
+		},
+	});
+	tui.emit("\x1b[32;1u");
+	assert.equal(await p2, "toggle:uuid-3");
+});

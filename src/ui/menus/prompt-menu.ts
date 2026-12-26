@@ -106,7 +106,7 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 							const idx = items.findIndex((it) => it.value === sel.value);
 							if (idx >= 0) cursorIndex = idx;
 						}
-						if (data === " ") {
+						if (ctx.tuiLib.matchesKey(data, ctx.tuiLib.Key.space)) {
 							if (!sel) return { consume: true };
 							const idx = mods.findIndex((m) => m.id === sel.value);
 							if (idx >= 0) cursorIndex = idx;
@@ -151,6 +151,7 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 				defaultCotLanguage: nextPs.defaultCotLanguage,
 				themeText: nextPs.themeText,
 				projectRoot: project.root,
+				identityArmorBreak: nextPs.identityArmorBreak,
 			});
 			await ctx.overlays.showPreview(ctx.t("systemPrompt"), composed);
 		}

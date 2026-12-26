@@ -117,7 +117,7 @@ export async function runSkillMenu(
 					const idx = items.findIndex((it) => it.value === sel.value);
 					if (idx >= 0) cursorIndex = idx;
 				}
-				if (data === " ") {
+				if (ctx.tuiLib.matchesKey(data, ctx.tuiLib.Key.space)) {
 					if (!sel) return { consume: true };
 					return { finish: `__toggle__:${sel.value}` };
 				}

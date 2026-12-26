@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type {
 	PiComponent,
 	PiEditor,
@@ -8,6 +10,7 @@ import type {
 	PiTuiModule,
 } from "../agent/pi-bridge.js";
 import { LANGUAGES } from "../core/i18n.js";
+import { getYoopPaths } from "../core/paths.js";
 import type { LanguageCode } from "../core/types.js";
 import {
 	editPromptFileModal,
@@ -184,6 +187,19 @@ export class OverlayManager {
 			}
 
 			removeListener = tui.addInputListener((data) => {
+				if (process.env.YOOP_DEBUG_KEYS === "1") {
+					try {
+						const logFile = path.join(getYoopPaths().home, "key-debug.log");
+						fs.mkdirSync(path.dirname(logFile), { recursive: true });
+						fs.appendFileSync(
+							logFile,
+							`${Date.now()} search=${Boolean(searchInput)} rel=${Boolean(tuiLib.isKeyRelease?.(data))} rep=${Boolean(tuiLib.isKeyRepeat?.(data))} data=${JSON.stringify(data)}\n`,
+							"utf8",
+						);
+					} catch {
+						// ignore debug write failure
+					}
+				}
 				if (tuiLib.isKeyRelease?.(data)) return { consume: true };
 				if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("c"))) return { consume: true };
 				if (tuiLib.matchesKey(data, tuiLib.Key.escape)) {
@@ -205,6 +221,17 @@ export class OverlayManager {
 						activeList.handleInput("\r");
 						return { consume: true };
 					}
+					if (opts.onKey && tuiLib.matchesKey(data, tuiLib.Key.space) && searchInput.getValue() === "") {
+						const res = opts.onKey(data, activeList);
+						if (res?.consume) {
+							tui.requestRender();
+							return { consume: true };
+						}
+						if (res?.finish !== undefined) {
+							finish(res.finish);
+							return { consume: true };
+						}
+					}
 					setTimeout(() => {
 						if (!done) applySearchFilter(searchInput.getValue());
 					}, 0);
@@ -220,6 +247,9 @@ export class OverlayManager {
 						finish(res.finish);
 						return { consume: true };
 					}
+				} else if (tuiLib.matchesKey(data, tuiLib.Key.space)) {
+					activeList.handleInput("\r");
+					return { consume: true };
 				}
 				return undefined;
 			});
