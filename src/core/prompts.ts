@@ -36,6 +36,7 @@ import type {
 } from "./types.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SEED_IDENTITY_FILE = path.resolve(__dirname, "..", "..", "data", "identity.json");
 const SEED_BASE_FILE = path.resolve(__dirname, "..", "..", "data", "base.json");
 const SEED_MAIN_DIR = path.resolve(__dirname, "..", "..", "data", "main");
 const SEED_MODULES_DIR = path.resolve(__dirname, "..", "..", "data", "modules");
@@ -58,6 +59,9 @@ export const DEFAULT_TASTE_TEMPLATE = `# 个人喜好提示词（全局常驻，
 export function ensureDefaultPromptFiles(): void {
 	const paths = getYoopPaths();
 	ensureDir(paths.promptsDir);
+	if (fs.existsSync(SEED_IDENTITY_FILE) && !fs.existsSync(paths.identityPromptFile)) {
+		fs.copyFileSync(SEED_IDENTITY_FILE, paths.identityPromptFile);
+	}
 	if (fs.existsSync(SEED_BASE_FILE) && !fs.existsSync(paths.basePromptFile)) {
 		fs.copyFileSync(SEED_BASE_FILE, paths.basePromptFile);
 	}
@@ -68,10 +72,43 @@ export function ensureDefaultPromptFiles(): void {
 	}
 }
 
+function saveRawPromptJsonFile(filePath: string, fallbackId: string, rawJsonText: string): void {
+	const parsed = JSON.parse(rawJsonText) as unknown;
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+		throw new Error("提示词 JSON 必须是对象");
+	}
+	const obj = parsed as Record<string, unknown>;
+	const clean: Record<string, unknown> = {
+		...obj,
+		id: typeof obj.id === "string" && obj.id ? obj.id : fallbackId,
+	};
+	ensureDir(path.dirname(filePath));
+	const tmp = `${filePath}.${process.pid}.tmp`;
+	fs.writeFileSync(tmp, `${JSON.stringify(clean, null, 2)}\n`, "utf8");
+	fs.renameSync(tmp, filePath);
+	clearJsonCache(filePath);
+}
+
+export function readIdentityPrompt(): string {
+	ensureDefaultPromptFiles();
+	const data = readJsonHot(getYoopPaths().identityPromptFile);
+	return data ? asString(data.content).trim() : "";
+}
+
+export function saveRawIdentityPrompt(rawJsonText: string): void {
+	ensureDefaultPromptFiles();
+	saveRawPromptJsonFile(getYoopPaths().identityPromptFile, "identity", rawJsonText);
+}
+
 export function readBasePrompt(): string {
 	ensureDefaultPromptFiles();
 	const data = readJsonHot(getYoopPaths().basePromptFile);
 	return data ? asString(data.content).trim() : "";
+}
+
+export function saveRawBasePrompt(rawJsonText: string): void {
+	ensureDefaultPromptFiles();
+	saveRawPromptJsonFile(getYoopPaths().basePromptFile, "base", rawJsonText);
 }
 
 export function listMainPrompts(): MainPromptPreset[] {
@@ -258,6 +295,9 @@ export function composeSystemPrompt({
 }: ComposeSystemPromptParams): string {
 	ensureDefaultPromptFiles();
 	const parts: string[] = [];
+
+	const identityText = readIdentityPrompt();
+	if (identityText) parts.push(identityText);
 
 	const main = listMainPrompts().find((p) => p.id === mainPromptId);
 	if (main?.useBase) {

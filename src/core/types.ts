@@ -132,6 +132,7 @@ export interface YoopPaths {
 	home: string;
 	agentDir: string;
 	promptsDir: string;
+	identityPromptFile: string;
 	basePromptFile: string;
 	mainPromptsDir: string;
 	modulesDir: string;

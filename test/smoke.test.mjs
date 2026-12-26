@@ -16,6 +16,7 @@ const {
 	listMainPrompts,
 	listPromptModules,
 	readBasePrompt,
+	readIdentityPrompt,
 	readModuleDetail,
 	resolveEffectiveBanWords,
 	scanTextForBanWordHits,
@@ -28,9 +29,14 @@ const { evaluateToolPermission, getActiveToolNamesForTier } = await import("../d
 const { FileFingerprintStore, computeContentFingerprint } = await import("../dist/core/fingerprint.js");
 const { SubagentManager } = await import("../dist/agent/subagents.js");
 
-test("seeds JSON base prompt, main prompts (5), and modules (10 incl. human-voice, hold-the-weight, tiered ban-words)", () => {
+test("seeds JSON identity, base prompt, main prompts (5), and modules (11 incl. armor-break, human-voice, hold-the-weight, tiered ban-words)", () => {
 	ensureDefaultPromptFiles();
+	const identity = readIdentityPrompt();
+	assert.ok(identity.includes("小说创作搭档yoop"));
+	assert.ok(identity.includes("开启你的Yarn Loop"));
+
 	const base = readBasePrompt();
+	assert.ok(!base.includes("你是质量导向的小说"));
 	assert.ok(base.includes("至少 1～3 章的已有前文与剧情大纲"));
 	assert.ok(base.includes("必须得到作者明确同意才算文风校准完毕"));
 	assert.ok(base.includes("子代理"));
@@ -38,12 +44,17 @@ test("seeds JSON base prompt, main prompts (5), and modules (10 incl. human-voic
 	const mains = listMainPrompts();
 	const mods = listPromptModules();
 	assert.equal(mains.length, 5);
-	assert.equal(mods.length, 10);
+	assert.equal(mods.length, 11);
 	assert.ok(mains.every((m) => m.filePath.endsWith(".json")));
 	assert.ok(mods.every((m) => m.filePath.endsWith(".json")));
 	assert.ok(!mods.some((m) => m.id === "no-list-essay"));
 	assert.ok(mods.some((m) => m.id === "human-voice"));
 	assert.ok(mods.some((m) => m.id === "hold-the-weight"));
+	const armor = mods.find((m) => m.id === "armor-break");
+	assert.ok(armor);
+	assert.equal(armor.type, "prompt");
+	assert.equal(armor.editable, true);
+	assert.ok(armor.summary.length > 0);
 
 	assert.equal(mains.find((m) => m.id === "anti-fish-bagu").useBase, true);
 	assert.equal(mains.find((m) => m.id === "anti-literary-fluff").useBase, true);
@@ -51,6 +62,8 @@ test("seeds JSON base prompt, main prompts (5), and modules (10 incl. human-voic
 	assert.equal(mains.find((m) => m.id === "short-spoonfeed").useBase, false);
 	assert.equal(mains.find((m) => m.id === "concise-free").useBase, false);
 
+	assert.ok(!mains.find((m) => m.id === "short-spoonfeed").content.includes("你是质量导向的小说"));
+	assert.ok(!mains.find((m) => m.id === "concise-free").content.includes("你是质量导向的小说"));
 	assert.ok(mains.find((m) => m.id === "short-spoonfeed").content.includes("至少 1～3 章的已有前文与剧情大纲"));
 	assert.ok(mains.find((m) => m.id === "concise-free").content.includes("至少 1～3 章的已有前文与剧情大纲"));
 
@@ -74,6 +87,8 @@ test("seeds JSON base prompt, main prompts (5), and modules (10 incl. human-voic
 
 	const composedFish = composeSystemPrompt({ mainPromptId: "anti-fish-bagu", projectRoot: tmpProj });
 	const composedFree = composeSystemPrompt({ mainPromptId: "concise-free", projectRoot: tmpProj });
+	assert.ok(composedFish.startsWith(identity));
+	assert.ok(composedFree.startsWith(identity));
 	assert.ok(composedFish.includes("通用写作") || composedFish.includes("受众与吸引力定位"));
 	assert.ok(!composedFree.includes("受众与吸引力定位"));
 });

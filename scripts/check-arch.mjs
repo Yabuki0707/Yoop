@@ -89,22 +89,28 @@ for (const file of tsFiles) {
 	}
 }
 
-// 3. Validate JSON base prompt, main presets, and modules
+// 3. Validate JSON identity, base prompt, main presets, and modules
+const identityPromptFile = path.join(DATA_DIR, "identity.json");
 const basePromptFile = path.join(DATA_DIR, "base.json");
 const mainDir = path.join(DATA_DIR, "main");
 const modDir = path.join(DATA_DIR, "modules");
 const i18nDir = path.join(DATA_DIR, "i18n");
 
-if (!fs.existsSync(basePromptFile)) {
-	errors.push("data/base.json is missing");
-} else {
-	try {
-		const baseData = JSON.parse(fs.readFileSync(basePromptFile, "utf8"));
-		if (typeof baseData.content !== "string" || !baseData.content.trim()) {
-			errors.push("data/base.json: missing string 'content'");
+for (const [file, label] of [
+	[identityPromptFile, "data/identity.json"],
+	[basePromptFile, "data/base.json"],
+]) {
+	if (!fs.existsSync(file)) {
+		errors.push(`${label} is missing`);
+	} else {
+		try {
+			const data = JSON.parse(fs.readFileSync(file, "utf8"));
+			if (typeof data.content !== "string" || !data.content.trim()) {
+				errors.push(`${label}: missing string 'content'`);
+			}
+		} catch (err) {
+			errors.push(`${label}: invalid JSON (${err.message})`);
 		}
-	} catch (err) {
-		errors.push(`data/base.json: invalid JSON (${err.message})`);
 	}
 }
 

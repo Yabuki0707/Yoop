@@ -4,10 +4,13 @@ import { getYoopPaths } from "../../core/paths.js";
 import { getProjectThemeFile, saveProjectConfig, saveProjectTheme } from "../../core/project.js";
 import {
 	composeSystemPrompt,
+	ensureDefaultPromptFiles,
 	listMainPrompts,
 	listPromptModules,
 	readTastePrompt,
 	resolveEffectiveBanWords,
+	saveRawBasePrompt,
+	saveRawIdentityPrompt,
 	saveTastePrompt,
 } from "../../core/prompts.js";
 import { openModuleDetail, toggleModuleId } from "./module-detail-menu.js";
@@ -22,6 +25,8 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 		const mainList = listMainPrompts();
 		const mainLabel = mainList.find((m) => m.id === ps.mainPromptId)?.label ?? ps.mainPromptId;
 		const action = await ctx.overlays.selectMenu(ctx.t("prompt"), [
+			{ value: "identity", label: ctx.t("identityPrompt"), description: ctx.t("globalTag") },
+			{ value: "base", label: ctx.t("basePrompt"), description: ctx.t("globalTag") },
 			{ value: "main", label: `${ctx.t("mainPreset")}：${mainLabel}` },
 			{ value: "modules", label: `${ctx.t("modules")}：${ps.moduleIds.length}` },
 			{ value: "taste", label: ctx.t("tastePrompt"), description: ctx.t("globalTag") },
@@ -30,7 +35,27 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 		]);
 		if (!action) return;
 
-		if (action === "main") {
+		if (action === "identity" || action === "base") {
+			ensureDefaultPromptFiles();
+			const isId = action === "identity";
+			const filePath = isId ? getYoopPaths().identityPromptFile : getYoopPaths().basePromptFile;
+			const cur = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : "";
+			await ctx.overlays.editPromptFileInteractive(
+				ctx.t(isId ? "identityPrompt" : "basePrompt"),
+				filePath,
+				cur,
+				(next) => {
+					try {
+						if (isId) saveRawIdentityPrompt(next);
+						else saveRawBasePrompt(next);
+						return true;
+					} catch (err) {
+						ctx.appendNotice(`JSON 无效：${err instanceof Error ? err.message : String(err)}`, "err");
+						return false;
+					}
+				},
+			);
+		} else if (action === "main") {
 			const curIdx = Math.max(0, mainList.findIndex((m) => m.id === ps.mainPromptId));
 			const picked = await ctx.overlays.selectMenu(
 				ctx.t("mainPreset"),

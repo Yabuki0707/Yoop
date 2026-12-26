@@ -58,6 +58,8 @@
   "perm_ask": "允许后修改",
   "perm_auto": "自主",
   "prompt": "提示词",
+  "identityPrompt": "身份定义",
+  "basePrompt": "通用写作底座",
   "mainPreset": "主预设",
   "modules": "模块",
   "tastePrompt": "个人提示词",
