@@ -81,19 +81,8 @@ async function discoverOrPromptModels(
 	return input.trim() ? parseManualModels(input) : [];
 }
 
-async function addProviderFlow(ctx: MenuContext): Promise<void> {
-	const groups = listProviderGroups();
-	const groupPicked = await ctx.overlays.selectMenu(
-		"选择模型厂商 (18 家)",
-		groups.map((g) => ({
-			value: g.group,
-			label: g.groupLabel,
-			description: g.presets.length > 1 ? `${g.presets.length} 种接入` : g.presets[0]?.baseUrl || "自定义",
-		})),
-		{ searchable: true, maxVisible: 12, width: "78%" },
-	);
-	if (!groupPicked) return;
-	const group = groups.find((g) => g.group === groupPicked);
+async function configureGroupFlow(ctx: MenuContext, groupId: string): Promise<void> {
+	const group = listProviderGroups().find((g) => g.group === groupId);
 	if (!group || group.presets.length === 0) return;
 
 	let preset = group.presets[0]!;
@@ -218,24 +207,33 @@ async function editProviderFlow(ctx: MenuContext, entry: ConfiguredProvider): Pr
 export async function runProviderMenu(ctx: MenuContext): Promise<void> {
 	while (true) {
 		const configured = loadConfiguredProviders();
+		const groups = listProviderGroups();
 		const items: Array<PiSelectItem<string>> = [
-			{ value: "__add__", label: "＋ 添加厂商 / API 预设 (18 家)", description: "API / 订阅套餐 / 本地 / 网关" },
 			...configured.map((p) => ({
-				value: p.id,
+				value: `cfg:${p.id}`,
 				label: `${p.enabled ? "●" : "○"} ${p.name}`,
 				description: `${p.baseUrl} · ${p.models.length} 模型`,
 			})),
+			...groups.map((g) => ({
+				value: `grp:${g.group}`,
+				label: configured.length > 0 ? `＋ ${g.groupLabel}` : g.groupLabel,
+				description: g.presets.length > 1 ? `${g.presets.length} 种接入` : g.presets[0]?.baseUrl || "自定义",
+			})),
 		];
-		const picked = await ctx.overlays.selectMenu("模型厂商与 API 预设", items, {
-			maxVisible: 12,
+		const picked = await ctx.overlays.selectMenu("模型厂商与 API 预设 (18 家)", items, {
+			searchable: true,
+			maxVisible: 14,
 			width: "84%",
 		});
 		if (!picked) return;
-		if (picked === "__add__") {
-			await addProviderFlow(ctx);
+		if (picked.startsWith("grp:")) {
+			await configureGroupFlow(ctx, picked.slice(4));
 			continue;
 		}
-		const target = configured.find((p) => p.id === picked);
-		if (target) await editProviderFlow(ctx, target);
+		if (picked.startsWith("cfg:")) {
+			const id = picked.slice(4);
+			const target = configured.find((p) => p.id === id);
+			if (target) await editProviderFlow(ctx, target);
+		}
 	}
 }
