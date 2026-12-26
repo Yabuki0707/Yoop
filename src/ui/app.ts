@@ -23,13 +23,7 @@ import {
 import { pickOrCreateProject } from "./menus/project-menu.js";
 import type { MenuContext } from "./menus/types.js";
 import { OverlayManager } from "./overlays.js";
-import {
-	executeCompactAction,
-	executeRetryAction,
-	openConfiguredYoopSession,
-	readEffectivePromptState,
-	replaySessionAfterBranch,
-} from "./session-actions.js";
+import { executeCompactAction, executeRetryAction, openConfiguredYoopSession, readEffectivePromptState, replaySessionAfterBranch, showAndCopyAgentPrompt } from "./session-actions.js";
 import { SessionStreamController } from "./session-events.js";
 import { createStatusBarComponent } from "./status-bar.js";
 import { SubagentPanelRenderer } from "./subagent-panel.js";
@@ -349,6 +343,9 @@ export class YoopApp {
 				onRetry: (fb) => this.handleRetry(fb),
 				onCompact: (extra) => this.handleCompact(extra),
 				onSendPrompt: (promptText) => this.sendUserPrompt(promptText),
+				onAgentPrompt: (content) => {
+					if (this.transcript && this.tuiLib && this.tui) showAndCopyAgentPrompt(this.tuiLib, this.tui, this.transcript, content, (m, l) => this.appendNotice(m, l));
+				},
 				onAfterBranch: (editorText) => {
 					if (!this.transcript || !this.tuiLib || !this.tui) return;
 					replaySessionAfterBranch({

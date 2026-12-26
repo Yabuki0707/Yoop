@@ -10,6 +10,7 @@ const {
 } = await import("../dist/core/agent-guide.js");
 const { parseSkillFrontmatter } = await import("../dist/core/skills.js");
 const { SLASH_COMMANDS, dispatchSlashCommand } = await import("../dist/ui/commands.js");
+const { copyTextToClipboard } = await import("../dist/ui/clipboard.js");
 
 test("external-skill/yoop follows Claude Skill spec without references/overview.md or data/skills leak", () => {
 	const root = getYoopPackageRoot();
@@ -41,17 +42,16 @@ test("buildExternalAgentPrompt is concise and points directly to external-skill/
 	assert.ok(text.split(/\r?\n/).length <= 10);
 });
 
-test("slash command /agent-prompt opens preview with concise install prompt", async () => {
+test("slash command /agent-prompt outputs via handler without opening a modal overlay", async () => {
 	assert.ok(SLASH_COMMANDS.includes("agent-prompt"));
 
-	let previewTitle = "";
-	let previewBody = "";
+	let previewCalled = false;
+	let delivered = "";
 	const fakeCtx = {
 		t: (k) => (k === "cmd_agent-prompt" ? "安装并使用 yoop skill" : k),
 		overlays: {
-			async showPreview(title, content) {
-				previewTitle = title;
-				previewBody = content;
+			async showPreview() {
+				previewCalled = true;
 			},
 		},
 		appendNotice() {},
@@ -64,9 +64,30 @@ test("slash command /agent-prompt opens preview with concise install prompt", as
 		async onCompact() {},
 		onAfterBranch() {},
 		async onSendPrompt() {},
+		onAgentPrompt(text) {
+			delivered = text;
+		},
 	});
 
-	assert.ok(previewTitle.length > 0);
-	assert.ok(previewBody.includes("external-skill"));
-	assert.ok(previewBody.includes("SKILL.md"));
+	assert.equal(previewCalled, false, "/agent-prompt must NOT open an uncopyable modal overlay");
+	assert.ok(delivered.includes("external-skill"));
+	assert.ok(delivered.includes("SKILL.md"));
+});
+
+test("copyTextToClipboard writes UTF-8 text per platform and fails gracefully", () => {
+	const calls = [];
+	const okSpawn = (cmd, args, opts) => {
+		calls.push({ cmd, args, input: opts?.input });
+		return { status: 0 };
+	};
+	assert.equal(copyTextToClipboard("测试中文提示词", { platform: "win32", spawnImpl: okSpawn }), true);
+	assert.equal(calls[0].cmd, "powershell.exe");
+	assert.equal(calls[0].input, "测试中文提示词");
+
+	calls.length = 0;
+	assert.equal(copyTextToClipboard("hello", { platform: "darwin", spawnImpl: okSpawn }), true);
+	assert.equal(calls[0].cmd, "pbcopy");
+
+	const failSpawn = () => ({ status: 1 });
+	assert.equal(copyTextToClipboard("hello", { platform: "linux", spawnImpl: failSpawn }), false);
 });

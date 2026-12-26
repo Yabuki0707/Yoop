@@ -39,6 +39,7 @@ export interface CommandHandlers {
 	onCompact: (extra: string) => Promise<void>;
 	onAfterBranch: (editorText?: string) => void;
 	onSendPrompt: (text: string) => Promise<void>;
+	onAgentPrompt: (text: string) => void;
 }
 
 export async function dispatchSlashCommand(
@@ -99,8 +100,8 @@ export async function dispatchSlashCommand(
 		return await handlers.onRetry(useFallback);
 	}
 	if (cmd === "agent-prompt") {
-		const content = buildExternalAgentPrompt();
-		return await ctx.overlays.showPreview(ctx.t("cmd_agent-prompt"), content);
+		handlers.onAgentPrompt(buildExternalAgentPrompt());
+		return;
 	}
 	if (cmd === "new") return await handlers.onRestartProject(undefined);
 

@@ -9,6 +9,7 @@ import { buildCompactInstructions } from "../core/compaction.js";
 import { resolveFallbackModel, resolveSubagentModel } from "../core/model-slots.js";
 import type { GlobalSettings, LanguageCode, LoadedProject, ModelRef, PermissionState, PromptState } from "../core/types.js";
 import { createYoopAskUiHandler } from "./ask/runner.js";
+import { copyTextToClipboard } from "./clipboard.js";
 import { replayTranscriptEntries } from "./layout.js";
 import type { OverlayManager } from "./overlays.js";
 import type { ToolCardController } from "./tool-cards.js";
@@ -85,6 +86,21 @@ export function replaySessionAfterBranch(params: {
 	const entries = extractTranscriptMessages(params.session?.messages);
 	replayTranscriptEntries(params.tuiLib, params.tui, params.transcript, entries);
 	if (params.editorText) params.editor?.setText(params.editorText);
+}
+
+export function showAndCopyAgentPrompt(
+	tuiLib: PiTuiModule,
+	tui: PiTuiAltScreen,
+	transcript: PiContainer,
+	content: string,
+	appendNotice: NoticeFn,
+): void {
+	transcript.addChild(new tuiLib.Spacer(1));
+	transcript.addChild(new tuiLib.Text(content, 1, 0));
+	const copied = copyTextToClipboard(content);
+	if (copied) appendNotice("已复制到剪贴板（上方对话区也可直接选中复制）", "ok");
+	else appendNotice("未能自动写入剪贴板，请在上方对话区直接选中复制", "warn");
+	tui.requestRender();
 }
 
 export interface OpenConfiguredSessionParams {
