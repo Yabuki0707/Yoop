@@ -19,6 +19,7 @@ export const SLASH_COMMANDS = [
 	"resume",
 	"branch",
 	"compact",
+	"think-clean",
 	"project",
 	"setting",
 	"retry",
@@ -37,6 +38,7 @@ export interface CommandHandlers {
 	onRestartProject: (sessionFile?: string) => Promise<void>;
 	onRetry: (useFallback: boolean) => Promise<void>;
 	onCompact: (extra: string) => Promise<void>;
+	onThinkClean?: (args: string) => Promise<void>;
 	onAfterBranch: (editorText?: string) => void;
 	onSendPrompt: (text: string) => Promise<void>;
 	onAgentPrompt: (text: string) => void;
@@ -87,6 +89,10 @@ export async function dispatchSlashCommand(
 	}
 	if (cmd === "compact") {
 		return await handlers.onCompact(argText);
+	}
+	if (cmd === "think-clean") {
+		await handlers.onThinkClean?.(argText);
+		return;
 	}
 	if (cmd === "project") {
 		const changed = await pickOrCreateProject(ctx, { mandatory: false });

@@ -5,7 +5,34 @@ export type * from "./pi-tui-types.js";
 export interface PiContentPart {
 	type: string;
 	text?: string | undefined;
+	thinking?: string | undefined;
+	thinkingSignature?: string | undefined;
+	redacted?: boolean | undefined;
 	[key: string]: unknown;
+}
+
+export interface PiSessionEntry {
+	id: string;
+	parentId?: string | null | undefined;
+	type: string;
+	message?: PiAgentMessage | undefined;
+	customType?: string | undefined;
+	data?: unknown;
+	firstKeptEntryId?: string | null | undefined;
+}
+
+export interface PiSessionProjection {
+	entries?: readonly unknown[] | undefined;
+	messages: unknown[];
+	thinkingLevel?: string | undefined;
+	model?: { provider: string; modelId: string } | null | undefined;
+}
+
+export interface PiSessionManager {
+	getBranch(): PiSessionEntry[];
+	appendContextEdit(targetId: string, replacement: { content: string | PiContentPart[] } | null): string;
+	appendCustomEntry(customType: string, data?: unknown): string;
+	buildSessionProjection(): PiSessionProjection;
 }
 
 export interface PiAgentMessage {
@@ -89,8 +116,27 @@ export interface PiExtensionApi {
 
 export type PiExtensionFactory = (extApi: PiExtensionApi) => void;
 
+export interface PiCompletionMessage {
+	role?: string | undefined;
+	stopReason?: string | undefined;
+	errorMessage?: string | undefined;
+	content?: string | readonly PiContentPart[] | undefined;
+}
+
 export interface PiModelRuntime {
 	getAvailable(): Promise<ModelRef[]>;
+	completeSimple?(
+		model: ModelRef,
+		context: {
+			systemPrompt?: string | undefined;
+			messages: Array<{ role: "user"; content: Array<{ type: "text"; text: string }>; timestamp?: number | undefined }>;
+		},
+		options?: {
+			temperature?: number | undefined;
+			maxTokens?: number | undefined;
+			signal?: AbortSignal | undefined;
+		},
+	): Promise<PiCompletionMessage>;
 	setRuntimeApiKey?(providerId: string, apiKey: string): Promise<void>;
 	removeRuntimeApiKey?(providerId: string): Promise<void>;
 	registerProvider?(providerId: string, config: unknown): void;
@@ -133,6 +179,7 @@ export interface PiAgentSession {
 	model?: ModelRef | undefined;
 	thinkingLevel?: ThinkingLevel | undefined;
 	agent?: PiAgentLike | undefined;
+	sessionManager?: PiSessionManager | undefined;
 	messages?: readonly PiAgentMessage[] | undefined;
 	sessionFile?: string | undefined;
 	subscribe(listener: (event: PiSessionEvent) => void): void;

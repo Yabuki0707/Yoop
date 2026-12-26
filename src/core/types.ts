@@ -42,6 +42,8 @@ export type ToolPermissionVerdict =
 
 export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
 
+export type ThinkingDisplayMode = "collapsed" | "expanded" | "hidden";
+
 export type BanWordsAction = "none" | "warn" | "reject";
 
 export interface BanWordsConfig {
@@ -82,6 +84,8 @@ export interface GlobalSettings {
 	fallbackModel?: string | undefined;
 	disabledSkills?: string[] | undefined;
 	defaultThinkingLevel: ThinkingLevel;
+	thinkingDisplay: ThinkingDisplayMode;
+	autoCleanThinking: boolean;
 	externalEditor: string;
 }
 

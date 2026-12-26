@@ -7,7 +7,7 @@ import type {
 	PiTuiModule,
 } from "../agent/pi-bridge.js";
 import { openExternalEditorSync } from "./editor-launch.js";
-import { c, createEditorTheme, createMarkdownTheme, makeDivider, overlayBg, shortPath } from "./theme.js";
+import { c, createEditorTheme, createMarkdownTheme, overlayBg, shortPath } from "./theme.js";
 
 export function makeOverlayCard(
 	tuiLib: PiTuiModule,
@@ -16,17 +16,57 @@ export function makeOverlayCard(
 	inner: PiComponent,
 	footerHint: string,
 ): PiComponent {
-	const box = new tuiLib.Box(2, 1, overlayBg);
-	const titleLine = `${c.brandBold(`◆ ${title}`)}${subtitle ? `  ${c.muted(subtitle)}` : ""}`;
-	box.addChild(new tuiLib.Text(titleLine, 0, 0));
-	box.addChild(makeDivider("─", c.border));
-	box.addChild(new tuiLib.Spacer(1));
-	box.addChild(inner);
-	if (footerHint) {
-		box.addChild(new tuiLib.Spacer(1));
-		box.addChild(new tuiLib.Text(c.subtle(footerHint), 0, 0));
-	}
-	return box;
+	const { visibleWidth, truncateToWidth } = tuiLib;
+	const fillBg = (s: string): string => overlayBg(s);
+	const sideL = fillBg(`${c.cardBorder("│")} `);
+	const sideR = fillBg(` ${c.cardBorder("│")}`);
+
+	return {
+		invalidate() {
+			inner.invalidate();
+		},
+		render(width: number): string[] {
+			const w = Math.max(24, width);
+			const innerW = Math.max(16, w - 4);
+			const out: string[] = [];
+
+			const rawTitle = `◆ ${title}`;
+			const titlePart = subtitle
+				? `${c.brandBold(rawTitle)}  ${c.muted(truncateToWidth(subtitle, Math.max(6, innerW - visibleWidth(rawTitle) - 4), "…"))}`
+				: c.brandBold(truncateToWidth(rawTitle, Math.max(8, innerW - 2), "…"));
+			const topPrefix = `╭─ ${titlePart} `;
+			const topDashCount = Math.max(1, w - 1 - visibleWidth(topPrefix));
+			out.push(
+				fillBg(
+					`${c.cardBorder("╭─")} ${titlePart} ${c.cardBorder(`${"─".repeat(topDashCount)}╮`)}`,
+				),
+			);
+
+			out.push(`${sideL}${fillBg(" ".repeat(innerW))}${sideR}`);
+
+			const bodyLines = inner.render(innerW);
+			for (const rawLine of bodyLines) {
+				const hasOwnBg = /\x1b\[48;/.test(rawLine);
+				const lineW = visibleWidth(rawLine);
+				const clipped = lineW > innerW ? truncateToWidth(rawLine, innerW, "…") : rawLine;
+				const pad = Math.max(0, innerW - visibleWidth(clipped));
+				const painted = hasOwnBg ? clipped : fillBg(clipped);
+				out.push(`${sideL}${painted}${fillBg(" ".repeat(pad))}${sideR}`);
+			}
+
+			out.push(`${sideL}${fillBg(" ".repeat(innerW))}${sideR}`);
+
+			if (footerHint) {
+				out.push(fillBg(c.cardBorder(`├${"─".repeat(Math.max(1, w - 2))}┤`)));
+				const hintText = truncateToWidth(footerHint, innerW, "…");
+				const pad = Math.max(0, innerW - visibleWidth(hintText));
+				out.push(`${sideL}${fillBg(`${c.subtle(hintText)}${" ".repeat(pad)}`)}${sideR}`);
+			}
+
+			out.push(fillBg(c.cardBorder(`╰${"─".repeat(Math.max(1, w - 2))}╯`)));
+			return out;
+		},
+	};
 }
 
 export interface ModalHost {

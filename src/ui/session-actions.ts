@@ -12,6 +12,8 @@ import { createYoopAskUiHandler } from "./ask/runner.js";
 import { copyTextToClipboard } from "./clipboard.js";
 import { replayTranscriptEntries } from "./layout.js";
 import type { OverlayManager } from "./overlays.js";
+import { agentPromptBg, c } from "./theme.js";
+import type { ThinkingBlockController } from "./thinking-block.js";
 import type { ToolCardController } from "./tool-cards.js";
 
 export type NoticeFn = (msg: string, level?: "info" | "ok" | "warn" | "err") => void;
@@ -77,14 +79,16 @@ export function replaySessionAfterBranch(params: {
 	tui: PiTuiAltScreen;
 	transcript: PiContainer;
 	toolCards: ToolCardController | null;
+	thinkingBlocks?: ThinkingBlockController | null;
 	editor: PiEditor | null;
 	session: PiAgentSession | undefined;
 	editorText?: string | undefined;
 }): void {
 	params.transcript.clear();
 	params.toolCards?.clear();
+	params.thinkingBlocks?.clear();
 	const entries = extractTranscriptMessages(params.session?.messages);
-	replayTranscriptEntries(params.tuiLib, params.tui, params.transcript, entries);
+	replayTranscriptEntries(params.tuiLib, params.tui, params.transcript, entries, params.thinkingBlocks);
 	if (params.editorText) params.editor?.setText(params.editorText);
 }
 
@@ -95,11 +99,37 @@ export function showAndCopyAgentPrompt(
 	content: string,
 	appendNotice: NoticeFn,
 ): void {
-	transcript.addChild(new tuiLib.Spacer(1));
-	transcript.addChild(new tuiLib.Text(content, 1, 0));
 	const copied = copyTextToClipboard(content);
-	if (copied) appendNotice("已复制到剪贴板（上方对话区也可直接选中复制）", "ok");
-	else appendNotice("未能自动写入剪贴板，请在上方对话区直接选中复制", "warn");
+	const statusTag = copied ? c.ok("已复制") : c.warn("未自动复制");
+	const headerLabel = `外部 Agent 提示词 · ${statusTag} ${c.subtle("（可直接拖选复制）")}`;
+
+	const headerBar = {
+		invalidate() {},
+		render(width: number): string[] {
+			const w = Math.max(24, width);
+			const prefixPlain = `┌─ 外部 Agent 提示词 · ${copied ? "已复制" : "未自动复制"} （可直接拖选复制） `;
+			const dashCount = Math.max(1, w - tuiLib.visibleWidth(prefixPlain));
+			return [agentPromptBg(`${c.accentBold("┌─ ")}${c.accentBold(headerLabel)} ${c.accent("─".repeat(dashCount))}`)];
+		},
+	};
+	const footerBar = {
+		invalidate() {},
+		render(width: number): string[] {
+			const w = Math.max(24, width);
+			return [agentPromptBg(c.accent(`└${"─".repeat(Math.max(1, w - 1))}`))];
+		},
+	};
+
+	const bodyBox = new tuiLib.Box(2, 1, agentPromptBg);
+	bodyBox.addChild(new tuiLib.Text(c.userText(content), 0, 0));
+
+	transcript.addChild(new tuiLib.Spacer(1));
+	transcript.addChild(headerBar);
+	transcript.addChild(bodyBox);
+	transcript.addChild(footerBar);
+	if (!copied) {
+		appendNotice("未能自动写入剪贴板，请在上方青色区块内直接选中复制", "warn");
+	}
 	tui.requestRender();
 }
 

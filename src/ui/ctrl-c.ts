@@ -7,6 +7,7 @@ export interface ShortcutHost {
 	getEditor: () => PiEditor | null;
 	onAbort: () => void;
 	onToggleTools: () => void;
+	onToggleThinking?: () => void;
 	onQuit: () => void;
 }
 
@@ -17,6 +18,7 @@ export function bindAppShortcuts(
 ): void {
 	tui.addInputListener((data) => {
 		if (host.hasActiveOverlay()) return undefined;
+		if (tuiLib.isKeyRelease?.(data)) return undefined;
 		if (
 			tuiLib.matchesKey(data, tuiLib.Key.escape) &&
 			(host.isBusy() || host.hasRunningSubagents())
@@ -34,6 +36,10 @@ export function bindAppShortcuts(
 		}
 		if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("o"))) {
 			host.onToggleTools();
+			return { consume: true };
+		}
+		if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("t"))) {
+			host.onToggleThinking?.();
 			return { consume: true };
 		}
 		return undefined;

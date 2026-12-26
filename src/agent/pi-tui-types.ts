@@ -112,6 +112,8 @@ export interface PiTuiAltScreen {
 export interface PiMouseEvent {
 	type: string;
 	button: string;
+	y?: number | undefined;
+	wheelDelta?: number | undefined;
 }
 
 export interface PiKeyHelpers {

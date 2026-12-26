@@ -25,9 +25,13 @@ export const c = {
 	toolArg: ansi("38;5;250"),
 	toolOutput: ansi("38;5;248"),
 	toolError: ansi("38;5;216"),
-	border: ansi("38;5;238"),
+	optionText: ansi("38;5;250"),
+	optionSelectedText: ansi("1;38;5;255"),
+	optionSelectedDesc: ansi("38;5;251"),
+	border: ansi("38;5;239"),
+	cardBorder: ansi("38;5;243"),
 	borderFocus: ansi("38;5;215"),
-	selectedBg: ansi("48;5;237;38;5;223"),
+	selectedBg: ansi("48;2;64;49;34;38;5;255"),
 };
 
 export function buildYoopLogo(tagline = "开启你的Yarn Loop"): string[] {
@@ -43,16 +47,18 @@ export const YOOP_LOGO = buildYoopLogo("开启你的Yarn Loop");
 export const YOOP_MINI_LOGO = `${c.brandBold("◈ Yoop")} ${c.subtle("· YarnLoop")}`;
 
 export const userMessageBg = makeBg("\x1b[48;2;36;42;75m");
+export const agentPromptBg = makeBg("\x1b[48;2;28;46;56m");
 export const toolPendingBg = makeBg("\x1b[48;2;56;59;70m");
 export const toolSuccessBg = makeBg("\x1b[48;2;34;58;49m");
 export const toolErrorBg = makeBg("\x1b[48;2;70;39;35m");
-export const overlayBg = makeBg("\x1b[48;5;235m");
+export const overlayBg = makeBg("\x1b[48;2;26;28;34m");
+export const selectedRowBg = makeBg("\x1b[48;2;64;49;34m");
 export const footerBg = makeBg("\x1b[48;5;234m");
 
 export function createSelectListTheme(): PiSelectListTheme {
 	return {
 		selectedPrefix: (t) => c.brandBold(t),
-		selectedText: (t) => c.brandBold(t),
+		selectedText: (t) => selectedRowBg(c.optionSelectedText(t)),
 		description: (t) => c.muted(t),
 		scrollInfo: (t) => c.subtle(t),
 		noMatch: (t) => c.muted(t),

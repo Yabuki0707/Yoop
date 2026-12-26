@@ -3,6 +3,7 @@ import { loadPi, type PiAgentMessage, type PiSessionInfo } from "./pi-bridge.js"
 export interface TranscriptEntry {
 	role: "user" | "assistant";
 	text: string;
+	thinking?: string | undefined;
 }
 
 function extractTextFromContent(content: PiAgentMessage["content"]): string {
@@ -15,6 +16,23 @@ function extractTextFromContent(content: PiAgentMessage["content"]): string {
 		}
 	}
 	return parts.join("");
+}
+
+function extractThinkingFromContent(content: PiAgentMessage["content"]): string {
+	if (!Array.isArray(content)) return "";
+	const parts: string[] = [];
+	for (const part of content) {
+		if (
+			part &&
+			part.type === "thinking" &&
+			part.redacted !== true &&
+			typeof part.thinking === "string" &&
+			part.thinking.trim().length > 0
+		) {
+			parts.push(part.thinking.trim());
+		}
+	}
+	return parts.join("\n\n");
 }
 
 export function extractTranscriptMessages(
@@ -30,7 +48,14 @@ export function extractTranscriptMessages(
 		} else if (msg.role === "assistant") {
 			if (msg.stopReason === "error") continue;
 			const text = extractTextFromContent(msg.content);
-			if (text.trim().length > 0) out.push({ role: "assistant", text });
+			const thinking = extractThinkingFromContent(msg.content);
+			if (text.trim().length > 0 || thinking.length > 0) {
+				out.push({
+					role: "assistant",
+					text,
+					...(thinking ? { thinking } : {}),
+				});
+			}
 		}
 	}
 	return out;

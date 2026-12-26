@@ -92,6 +92,8 @@ export function loadGlobalSettings(): GlobalSettings {
 		fallbackModel: undefined,
 		disabledSkills: [],
 		defaultThinkingLevel: "medium",
+		thinkingDisplay: "collapsed",
+		autoCleanThinking: false,
 		externalEditor: process.env.EDITOR || (process.platform === "win32" ? "notepad" : "vi"),
 	};
 	const saved = readJsonSafe<Partial<GlobalSettings>>(paths.settingsFile, {});

@@ -6,6 +6,7 @@ import type {
 	PiTuiModule,
 } from "../agent/pi-bridge.js";
 import { c, createMarkdownTheme, toolErrorBg } from "./theme.js";
+import type { ThinkingBlockController } from "./thinking-block.js";
 import type { ToolCardController } from "./tool-cards.js";
 
 export function classifyProviderError(errorMessage: string): string | null {
@@ -40,9 +41,11 @@ export class SessionStreamController {
 		private readonly onNotice?: (msg: string, level?: "info" | "ok" | "warn" | "err") => void,
 		private readonly onTurnError?: (errorMessage: string) => void,
 		private readonly hasFallbackModel?: () => boolean,
+		private readonly thinkingBlocks?: ThinkingBlockController,
 	) {}
 
 	reset(): void {
+		this.thinkingBlocks?.finishStreaming();
 		this.pendingStreamText = "";
 		this.streamingComponent = null;
 		this.emittedTextInTurn = false;
@@ -76,6 +79,7 @@ export class SessionStreamController {
 		if (event.type === "message_update") {
 			const ae = event.assistantMessageEvent;
 			if (ae?.type === "text_delta") {
+				this.thinkingBlocks?.finishStreaming();
 				const delta = ae.delta ?? "";
 				if (!this.streamingComponent) {
 					if (!delta.trim()) return;
@@ -89,9 +93,13 @@ export class SessionStreamController {
 				this.tui.requestRender();
 			} else if (ae?.type === "thinking_start") {
 				this.setStatusText(this.t("thinking"));
+				this.thinkingBlocks?.startStreaming();
 				this.tui.requestRender();
+			} else if (ae?.type === "thinking_delta") {
+				this.thinkingBlocks?.appendDelta(ae.delta ?? "");
 			} else if (ae?.type === "thinking_end") {
 				this.setStatusText("");
+				this.thinkingBlocks?.finishStreaming();
 				this.tui.requestRender();
 			}
 			return;
@@ -139,6 +147,7 @@ export class SessionStreamController {
 			return;
 		}
 		if (event.type === "tool_execution_start") {
+			this.thinkingBlocks?.finishStreaming();
 			this.toolCards.startTool(event.toolCallId, event.toolName ?? "", event.args);
 		} else if (event.type === "tool_execution_end") {
 			this.toolCards.finishTool(event.toolCallId, Boolean(event.isError), event.result);

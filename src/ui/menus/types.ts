@@ -9,6 +9,7 @@ import type {
 	PermissionState,
 	PermissionTier,
 	PromptState,
+	ThinkingDisplayMode,
 } from "../../core/types.js";
 import type { OverlayManager } from "../overlays.js";
 
@@ -32,4 +33,5 @@ export interface MenuContext {
 	updateStatusBar(): void;
 	refreshAutocomplete(): void;
 	renderHeader(): void;
+	applyThinkingDisplay?(mode: ThinkingDisplayMode): void;
 }

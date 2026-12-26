@@ -152,7 +152,7 @@ test("validateAndFormatSubagentFiles enforces project boundary and builds mandat
 	assert.ok(bad.reason.includes("越界"));
 });
 
-test("extractTranscriptMessages extracts clean user and assistant text for session resume/branch replay", () => {
+test("extractTranscriptMessages extracts user, assistant text, and native thinking for session replay", () => {
 	const out = extractTranscriptMessages([
 		{ role: "user", content: "写第一章" },
 		{ role: "assistant", content: [{ type: "thinking", thinking: "secret" }, { type: "text", text: "夜雨砸在瓦上。" }] },
@@ -162,7 +162,7 @@ test("extractTranscriptMessages extracts clean user and assistant text for sessi
 	]);
 	assert.deepEqual(out, [
 		{ role: "user", text: "写第一章" },
-		{ role: "assistant", text: "夜雨砸在瓦上。" },
+		{ role: "assistant", text: "夜雨砸在瓦上。", thinking: "secret" },
 		{ role: "user", text: "继续" },
 	]);
 });

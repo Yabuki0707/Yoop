@@ -16,7 +16,8 @@ import {
 	showPreviewModal,
 	type ModalHost,
 } from "./overlay-modals.js";
-import { c, createSelectListTheme } from "./theme.js";
+import { OptionList } from "./option-list.js";
+import { c, createSelectListTheme, selectedRowBg } from "./theme.js";
 
 export interface OverlayOpenOptions {
 	width?: string | number | undefined;
@@ -142,7 +143,13 @@ export class OverlayManager {
 			};
 
 			const mountList = (sourceItems: Array<PiSelectItem<string>>, initialIdx = 0): void => {
-				const next = new tuiLib.SelectList(sourceItems, maxVisible, listTheme);
+				const next = new OptionList(sourceItems, maxVisible, listTheme, {
+					visibleWidth: (s) => tuiLib.visibleWidth(s),
+					truncateToWidth: (s, w, ell) => tuiLib.truncateToWidth(s, w, ell),
+					matchesKey: (d, k) => tuiLib.matchesKey(d, k),
+					keyHelpers: tuiLib.Key,
+					selectedRowBg,
+				});
 				if (sourceItems.length > 0 && initialIdx >= 0) {
 					next.setSelectedIndex(Math.min(initialIdx, sourceItems.length - 1));
 				}

@@ -7,6 +7,7 @@ import type {
 } from "../agent/pi-bridge.js";
 import type { TranscriptEntry } from "../agent/session-history.js";
 import { buildYoopLogo, c, createEditorTheme, createMarkdownTheme, makeDivider, overlayBg, userMessageBg } from "./theme.js";
+import type { ThinkingBlockController } from "./thinking-block.js";
 
 export interface BuiltLayout {
 	headerBox: PiContainer;
@@ -92,10 +93,11 @@ export function replayTranscriptEntries(
 	tui: PiTuiAltScreen,
 	transcript: PiContainer,
 	entries: readonly TranscriptEntry[],
+	thinkingBlocks?: ThinkingBlockController | null,
 ): void {
 	for (const entry of entries) {
-		transcript.addChild(new tuiLib.Spacer(1));
 		if (entry.role === "user") {
+			transcript.addChild(new tuiLib.Spacer(1));
 			transcript.addChild(
 				new tuiLib.Markdown(entry.text, 1, 1, createMarkdownTheme(), {
 					color: (s) => c.userText(s),
@@ -103,7 +105,13 @@ export function replayTranscriptEntries(
 				}),
 			);
 		} else {
-			transcript.addChild(new tuiLib.Markdown(entry.text, 1, 0, createMarkdownTheme()));
+			if (entry.thinking && thinkingBlocks) {
+				thinkingBlocks.addHistoricalBlock(entry.thinking);
+			}
+			if (entry.text.trim().length > 0) {
+				transcript.addChild(new tuiLib.Spacer(1));
+				transcript.addChild(new tuiLib.Markdown(entry.text, 1, 0, createMarkdownTheme()));
+			}
 		}
 	}
 	tui.requestRender();
