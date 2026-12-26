@@ -1,3 +1,4 @@
+import { buildExternalAgentPrompt } from "../core/agent-guide.js";
 import { listSkills } from "../core/skills.js";
 import { runAgentsMenu } from "./menus/agents-menu.js";
 import { runModeMenu, runModelMenu, runThinkingMenu } from "./menus/model-menu.js";
@@ -21,6 +22,7 @@ export const SLASH_COMMANDS = [
 	"project",
 	"setting",
 	"retry",
+	"agent-prompt",
 	"new",
 	"help",
 	"quit",
@@ -95,6 +97,10 @@ export async function dispatchSlashCommand(
 		const low = argText.toLowerCase();
 		const useFallback = low === "fallback" || low === "-f";
 		return await handlers.onRetry(useFallback);
+	}
+	if (cmd === "agent-prompt") {
+		const content = buildExternalAgentPrompt();
+		return await ctx.overlays.showPreview(ctx.t("cmd_agent-prompt"), content);
 	}
 	if (cmd === "new") return await handlers.onRestartProject(undefined);
 

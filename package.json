@@ -10,7 +10,9 @@
   "files": [
     "bin",
     "dist",
-    "data"
+    "data",
+    "docs",
+    "AGENTS.md"
   ],
   "scripts": {
     "start": "node ./bin/yoop.mjs",
