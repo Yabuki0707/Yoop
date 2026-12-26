@@ -83,6 +83,8 @@ export async function showPreviewModal(host: ModalHost, title: string, content: 
 			resolve();
 		};
 		const removeListener = tui.addInputListener((data) => {
+			if (tuiLib.isKeyRelease?.(data)) return { consume: true };
+			if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("c"))) return { consume: true };
 			if (
 				tuiLib.matchesKey(data, tuiLib.Key.enter) ||
 				tuiLib.matchesKey(data, tuiLib.Key.escape)
@@ -140,6 +142,8 @@ export async function editTextInlineModal(
 		};
 		ed.onSubmit = (text) => finish(text);
 		const removeListener = tui.addInputListener((data) => {
+			if (tuiLib.isKeyRelease?.(data)) return { consume: true };
+			if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("c"))) return { consume: true };
 			if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("s"))) {
 				finish(ed.getText());
 				return { consume: true };

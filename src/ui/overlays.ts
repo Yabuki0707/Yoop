@@ -97,10 +97,9 @@ export class OverlayManager {
 		if (items.length === 0) return null;
 		const { tuiLib, tui, t } = this.deps;
 		const maxVisible = Math.min(opts.maxVisible ?? 10, Math.max(4, items.length));
-		const selectList = new tuiLib.SelectList(items, maxVisible, createSelectListTheme());
-		if (typeof opts.initialIndex === "number" && opts.initialIndex >= 0) {
-			selectList.setSelectedIndex(Math.min(opts.initialIndex, items.length - 1));
-		}
+		const listTheme = createSelectListTheme();
+		const listSlot = new tuiLib.Container();
+		let activeList: PiSelectList = new tuiLib.SelectList(items, maxVisible, listTheme);
 
 		const body = new tuiLib.Container();
 		if (opts.headerNode) {
@@ -113,7 +112,7 @@ export class OverlayManager {
 			body.addChild(searchInput);
 			body.addChild(new tuiLib.Spacer(1));
 		}
-		body.addChild(selectList);
+		body.addChild(listSlot);
 
 		const panel = makeOverlayCard(
 			tuiLib,
@@ -124,16 +123,16 @@ export class OverlayManager {
 		);
 
 		return await new Promise<string | null>((resolve) => {
+			let done = false;
+			let removeListener: (() => void) | null = null;
+			let lastFilter = "";
+
 			const overlay = this.openOverlay(panel, {
 				width: opts.width ?? "72%",
 				minWidth: 46,
 				maxHeight: opts.maxHeight ?? "82%",
 			});
-			tui.setFocus(searchInput ?? selectList);
-			tui.requestRender();
 
-			let done = false;
-			let removeListener: (() => void) | null = null;
 			const finish = (val: string | null): void => {
 				if (done) return;
 				done = true;
@@ -142,42 +141,81 @@ export class OverlayManager {
 				resolve(val);
 			};
 
-			selectList.onSelect = (item) => finish(item.value);
-			selectList.onCancel = () => finish(null);
+			const mountList = (sourceItems: Array<PiSelectItem<string>>, initialIdx = 0): void => {
+				const next = new tuiLib.SelectList(sourceItems, maxVisible, listTheme);
+				if (sourceItems.length > 0 && initialIdx >= 0) {
+					next.setSelectedIndex(Math.min(initialIdx, sourceItems.length - 1));
+				}
+				next.onSelect = (item) => finish(item.value);
+				next.onCancel = () => finish(null);
+				activeList = next;
+				listSlot.clear();
+				listSlot.addChild(next);
+			};
+
+			mountList(items, typeof opts.initialIndex === "number" ? opts.initialIndex : 0);
+			tui.setFocus(searchInput ?? activeList);
+			tui.requestRender();
+
+			const applySearchFilter = (raw: string): void => {
+				if (raw === lastFilter) return;
+				lastFilter = raw;
+				const q = raw.trim().toLowerCase();
+				const filtered = q
+					? items.filter((it) => {
+							const hay = `${it.label} ${it.description ?? ""} ${it.value}`.toLowerCase();
+							return hay.includes(q);
+						})
+					: items;
+				mountList(filtered, 0);
+				tui.requestRender();
+			};
 
 			if (searchInput) {
-				searchInput.onSubmit = () => selectList.handleInput("\r");
+				searchInput.onSubmit = () => activeList.handleInput("\r");
 				searchInput.onEscape = () => finish(null);
-				removeListener = tui.addInputListener((data) => {
-					if (tuiLib.matchesKey(data, tuiLib.Key.up) || tuiLib.matchesKey(data, tuiLib.Key.down)) {
-						selectList.handleInput(data);
+			}
+
+			removeListener = tui.addInputListener((data) => {
+				if (tuiLib.isKeyRelease?.(data)) return { consume: true };
+				if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("c"))) return { consume: true };
+				if (tuiLib.matchesKey(data, tuiLib.Key.escape)) {
+					finish(null);
+					return { consume: true };
+				}
+				if (searchInput) {
+					if (
+						tuiLib.matchesKey(data, tuiLib.Key.up) ||
+						tuiLib.matchesKey(data, tuiLib.Key.down) ||
+						tuiLib.matchesKey(data, tuiLib.Key.pageUp) ||
+						tuiLib.matchesKey(data, tuiLib.Key.pageDown)
+					) {
+						activeList.handleInput(data);
 						tui.requestRender();
 						return { consume: true };
 					}
+					if (tuiLib.matchesKey(data, tuiLib.Key.enter)) {
+						activeList.handleInput("\r");
+						return { consume: true };
+					}
 					setTimeout(() => {
-						if (!done) {
-							selectList.setFilter(searchInput.getValue());
-							tui.requestRender();
-						}
+						if (!done) applySearchFilter(searchInput.getValue());
 					}, 0);
 					return undefined;
-				});
-			} else {
-				removeListener = tui.addInputListener((data) => {
-					if (opts.onKey) {
-						const res = opts.onKey(data, selectList);
-						if (res?.consume) {
-							tui.requestRender();
-							return { consume: true };
-						}
-						if (res?.finish !== undefined) {
-							finish(res.finish);
-							return { consume: true };
-						}
+				}
+				if (opts.onKey) {
+					const res = opts.onKey(data, activeList);
+					if (res?.consume) {
+						tui.requestRender();
+						return { consume: true };
 					}
-					return undefined;
-				});
-			}
+					if (res?.finish !== undefined) {
+						finish(res.finish);
+						return { consume: true };
+					}
+				}
+				return undefined;
+			});
 		});
 	}
 
@@ -196,16 +234,25 @@ export class OverlayManager {
 			tui.requestRender();
 
 			let done = false;
+			let removeListener: (() => void) | null = null;
 			const finish = (val: string | null): void => {
 				if (done) return;
 				done = true;
-				removeListener();
+				removeListener?.();
 				overlay.close();
 				resolve(val);
 			};
 			input.onSubmit = (val) => finish(val.trim());
 			input.onEscape = () => finish(null);
-			const removeListener = () => {};
+			removeListener = tui.addInputListener((data) => {
+				if (tuiLib.isKeyRelease?.(data)) return { consume: true };
+				if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("c"))) return { consume: true };
+				if (tuiLib.matchesKey(data, tuiLib.Key.escape)) {
+					finish(null);
+					return { consume: true };
+				}
+				return undefined;
+			});
 		});
 	}
 

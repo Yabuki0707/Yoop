@@ -189,6 +189,7 @@ export interface PiTuiModule {
 	) => unknown;
 	CURSOR_MARKER: string;
 	matchesKey(data: string, key: string): boolean;
+	isKeyRelease?: ((data: string) => boolean) | undefined;
 	Key: PiKeyHelpers;
 	visibleWidth(text: string): number;
 	truncateToWidth(text: string, width: number, ellipsis: string): string;
