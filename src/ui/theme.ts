@@ -1,8 +1,8 @@
-// Yoop (YarnLoop) visual identity & terminal theme (ANSI 256 / truecolor friendly)
+import type { PiComponent, PiEditorTheme, PiMarkdownTheme, PiSelectListTheme } from "../agent/pi-bridge.js";
 
-const ansi = (code) => (s) => `\x1b[${code}m${s}\x1b[0m`;
+const ansi = (code: string) => (s: string): string => `\x1b[${code}m${s}\x1b[0m`;
 
-const makeBg = (seq) => (str) =>
+const makeBg = (seq: string) => (str: string): string =>
 	`${seq}${String(str).replace(/\x1b\[0m/g, `\x1b[0m${seq}`).replace(/\x1b\[49m/g, seq)}\x1b[0m`;
 
 export const c = {
@@ -10,12 +10,11 @@ export const c = {
 	bold: ansi("1"),
 	dim: ansi("2"),
 	italic: ansi("3"),
-	// Warm amber-terracotta yarn + slate teal palette (distinct from Pi!)
-	brand: ansi("38;5;215"),      // warm apricot/yarn gold
+	brand: ansi("38;5;215"),
 	brandBold: ansi("1;38;5;215"),
-	accent: ansi("38;5;116"),     // soft slate teal
+	accent: ansi("38;5;116"),
 	accentBold: ansi("1;38;5;116"),
-	text: (s) => s,
+	text: (s: string): string => s,
 	muted: ansi("38;5;245"),
 	subtle: ansi("38;5;240"),
 	ok: ansi("38;5;114"),
@@ -31,7 +30,7 @@ export const c = {
 	selectedBg: ansi("48;5;237;38;5;223"),
 };
 
-export function buildYoopLogo(tagline = "开启你的Yarn Loop") {
+export function buildYoopLogo(tagline = "开启你的Yarn Loop"): string[] {
 	return [
 		"  ╭──╮  ╭──╮",
 		"  ╰╮ ╰──╯ ╭╯   Yoop",
@@ -41,10 +40,8 @@ export function buildYoopLogo(tagline = "开启你的Yarn Loop") {
 }
 
 export const YOOP_LOGO = buildYoopLogo("开启你的Yarn Loop");
-
 export const YOOP_MINI_LOGO = `${c.brandBold("◈ Yoop")} ${c.subtle("· YarnLoop")}`;
 
-// Pi-style subtle full-width backgrounds (no name prefixes needed)
 export const userMessageBg = makeBg("\x1b[48;2;36;42;75m");
 export const toolPendingBg = makeBg("\x1b[48;2;56;59;70m");
 export const toolSuccessBg = makeBg("\x1b[48;2;34;58;49m");
@@ -52,7 +49,7 @@ export const toolErrorBg = makeBg("\x1b[48;2;70;39;35m");
 export const overlayBg = makeBg("\x1b[48;5;235m");
 export const footerBg = makeBg("\x1b[48;5;234m");
 
-export function createSelectListTheme() {
+export function createSelectListTheme(): PiSelectListTheme {
 	return {
 		selectedPrefix: (t) => c.brandBold(t),
 		selectedText: (t) => c.brandBold(t),
@@ -62,14 +59,14 @@ export function createSelectListTheme() {
 	};
 }
 
-export function createEditorTheme() {
+export function createEditorTheme(): PiEditorTheme {
 	return {
 		borderColor: (s) => c.borderFocus(s),
 		selectList: createSelectListTheme(),
 	};
 }
 
-export function createMarkdownTheme() {
+export function createMarkdownTheme(): PiMarkdownTheme {
 	return {
 		heading: (t) => c.brandBold(t),
 		link: (t) => c.accent(t),
@@ -86,4 +83,22 @@ export function createMarkdownTheme() {
 		strikethrough: (t) => `\x1b[9m${t}\x1b[0m`,
 		underline: (t) => `\x1b[4m${t}\x1b[0m`,
 	};
+}
+
+export function makeDivider(ch = "─", colorFn: (s: string) => string = c.border): PiComponent {
+	return {
+		invalidate() {},
+		render(width: number): string[] {
+			return [colorFn(ch.repeat(Math.max(10, width)))];
+		},
+	};
+}
+
+export function shortPath(p: string | null | undefined): string {
+	if (!p) return "";
+	const home = process.env.USERPROFILE || process.env.HOME || "";
+	if (home && p.toLowerCase().startsWith(home.toLowerCase())) {
+		return `~${p.slice(home.length)}`;
+	}
+	return p;
 }

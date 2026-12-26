@@ -1,49 +1,52 @@
 import path from "node:path";
-import { isPathInside } from "./project.mjs";
+import { isPathInside } from "./project.js";
+import type { PermissionTier, PermissionTierMeta, ToolPermissionVerdict } from "./types.js";
 
-export const PERMISSION_TIERS = [
+export const PERMISSION_TIERS: readonly PermissionTierMeta[] = [
 	{
 		id: "readonly",
 		label: "只读",
-		description: "仅读项目文件",
+		description: "仅读项目文件，禁用写入与 bash",
 	},
 	{
 		id: "ask",
 		label: "允许后修改",
-		description: "写/改前确认，禁用 bash",
+		description: "写/改与 bash 前确认",
 	},
 	{
 		id: "auto",
 		label: "自主",
-		description: "项目内直改（bash 见 /setting）",
+		description: "项目内直改并允许 bash",
 	},
 ];
 
-export function getPermissionMeta(tier) {
-	return PERMISSION_TIERS.find((t) => t.id === tier) || PERMISSION_TIERS[1];
+export function getPermissionMeta(tier: PermissionTier | string | undefined): PermissionTierMeta {
+	return PERMISSION_TIERS.find((t) => t.id === tier) ?? PERMISSION_TIERS[1]!;
 }
 
-export function getActiveToolNamesForTier(tier, autoAllowBash = false) {
+export function getActiveToolNamesForTier(tier: PermissionTier): string[] {
 	if (tier === "readonly") return ["read", "ls", "find", "grep", "subagent"];
-	if (tier === "ask") return ["read", "ls", "find", "grep", "write", "edit", "subagent"]; // bash is HARD disabled in ask tier
-	if (tier === "auto") {
-		return autoAllowBash
-			? ["read", "ls", "find", "grep", "write", "edit", "bash", "subagent"]
-			: ["read", "ls", "find", "grep", "write", "edit", "subagent"];
-	}
-	return ["read", "ls", "find", "grep", "write", "edit", "subagent"];
+	return ["read", "ls", "find", "grep", "write", "edit", "bash", "subagent"];
 }
 
-export function resolveToolPath(inputPath, projectRoot) {
+export function resolveToolPath(inputPath: unknown, projectRoot: string): string | null {
 	if (!inputPath || typeof inputPath !== "string") return null;
 	return path.isAbsolute(inputPath) ? path.resolve(inputPath) : path.resolve(projectRoot, inputPath);
 }
 
-/**
- * Evaluate whether a tool call is allowed, needs confirmation, or must be blocked.
- * Returns: { action: "allow" | "block" | "confirm", reason?: string, summary?: string }
- */
-export function evaluateToolPermission({ toolName, input, tier, projectRoot, autoAllowBash = false }) {
+export interface EvaluatePermissionParams {
+	toolName: string;
+	input?: Record<string, unknown> | undefined;
+	tier: PermissionTier;
+	projectRoot: string;
+}
+
+export function evaluateToolPermission({
+	toolName,
+	input,
+	tier,
+	projectRoot,
+}: EvaluatePermissionParams): ToolPermissionVerdict {
 	const name = String(toolName || "").toLowerCase();
 
 	if (name === "subagent") {
@@ -55,10 +58,13 @@ export function evaluateToolPermission({ toolName, input, tier, projectRoot, aut
 			return { action: "block", reason: "只读档禁用 bash" };
 		}
 		if (tier === "ask") {
-			return { action: "block", reason: "允许后修改档禁用 bash" };
-		}
-		if (!autoAllowBash) {
-			return { action: "block", reason: "自主档默认关闭 bash（/setting 开启）" };
+			const cmd = String(input?.command ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+			return {
+				action: "confirm",
+				summary: `$ ${cmd}`,
+				target: cmd || "bash",
+				toolName: "bash",
+			};
 		}
 		return { action: "allow" };
 	}
@@ -84,10 +90,8 @@ export function evaluateToolPermission({ toolName, input, tier, projectRoot, aut
 		}
 		const rel = path.relative(path.resolve(projectRoot), target) || path.basename(target);
 		if (tier === "ask") {
-			const detail =
-				name === "write"
-					? `write ${rel} (${String(input?.content ?? "").length} 字)`
-					: `edit ${rel}`;
+			const contentLen = String(input?.content ?? "").length;
+			const detail = name === "write" ? `write ${rel} (${contentLen} 字)` : `edit ${rel}`;
 			return {
 				action: "confirm",
 				summary: detail,

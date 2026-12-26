@@ -1,0 +1,198 @@
+export type LanguageCode =
+	| "zh-CN"
+	| "zh-TW"
+	| "ja"
+	| "en"
+	| "vi"
+	| "es"
+	| "ru"
+	| "ko"
+	| "id"
+	| "hi"
+	| "bo"
+	| "mn"
+	| "ug"
+	| "fr"
+	| "th"
+	| "eo"
+	| "tr";
+
+export interface LanguageMeta {
+	code: LanguageCode;
+	nativeName: string;
+	promptName: string;
+}
+
+export type PermissionTier = "readonly" | "ask" | "auto";
+
+export interface PermissionTierMeta {
+	id: PermissionTier;
+	label: string;
+	description: string;
+}
+
+export interface PermissionState {
+	tier: PermissionTier;
+}
+
+export type ToolPermissionVerdict =
+	| { action: "allow" }
+	| { action: "block"; reason: string }
+	| { action: "confirm"; summary: string; target: string; toolName: "write" | "edit" | "bash" };
+
+export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
+
+export type BanWordsAction = "none" | "warn" | "reject";
+
+export interface BanWordsConfig {
+	injectInPrompt: boolean;
+	onWriteAction: BanWordsAction;
+	customWords: string[];
+}
+
+export interface EffectiveBanWords {
+	isEnabled: boolean;
+	injectInPrompt: boolean;
+	onWriteAction: BanWordsAction;
+	customWords: string[];
+	activePresets: Array<{ id: string; label: string; count: number }>;
+	words: string[];
+	patterns: string[];
+	wordSources: Map<string, Set<string>>;
+	patternSources: Map<string, Set<string>>;
+}
+
+export interface ModuleOptions {
+	"hard-ban-words"?: Partial<BanWordsConfig> | undefined;
+	"cot-language"?: { language?: LanguageCode | undefined } | undefined;
+	[key: string]: Record<string, unknown> | undefined;
+}
+
+export interface GlobalSettings {
+	uiLanguage: LanguageCode;
+	defaultCotLanguage: LanguageCode;
+	defaultMainPrompt: string;
+	defaultModules: string[];
+	defaultPermission: PermissionTier;
+	defaultProvider?: string | undefined;
+	defaultModel?: string | undefined;
+	defaultThinkingLevel: ThinkingLevel;
+	externalEditor: string;
+}
+
+export interface ProjectConfig {
+	name: string;
+	createdAt?: string | undefined;
+	permission: PermissionTier;
+	mainPrompt: string | null;
+	modules: string[] | null;
+	moduleOptions?: ModuleOptions | undefined;
+}
+
+export interface LoadedProject {
+	root: string;
+	metaDir: string;
+	configFile: string;
+	themeFile: string;
+	config: ProjectConfig;
+	theme: string;
+}
+
+export interface YoopPaths {
+	home: string;
+	agentDir: string;
+	promptsDir: string;
+	mainPromptsDir: string;
+	modulesDir: string;
+	tasteFile: string;
+	settingsFile: string;
+	recentFile: string;
+	sessionsDir: string;
+}
+
+export interface ContentFingerprint {
+	hash: string;
+	tag: string;
+	bytes: number;
+	lines: number;
+}
+
+export interface FileFingerprintEntry extends ContentFingerprint {
+	mtimeMs: number;
+	recordedAt: number;
+}
+
+export type FingerprintCheckResult =
+	| { ok: true; isNew: boolean; tag?: string | undefined }
+	| {
+			ok: false;
+			code: "MISSING" | "UNREAD" | "STALE";
+			reason: string;
+			expectedTag?: string | undefined;
+			liveTag?: string | undefined;
+	  };
+
+export interface MainPromptPreset {
+	id: string;
+	label: string;
+	description: string;
+	content: string;
+	order: number;
+	filePath: string;
+}
+
+export type PromptModuleType = "prompt" | "ban-words" | "ban-words-preset";
+
+export interface PromptModule {
+	id: string;
+	label: string;
+	summary: string;
+	description: string;
+	order: number;
+	editable: boolean;
+	type: PromptModuleType;
+	target: string | null;
+	content: string;
+	words: string[];
+	patterns: string[];
+	defaultOptions: Record<string, unknown>;
+	filePath: string;
+}
+
+export interface ModuleDetail extends PromptModule {
+	raw: string;
+	resolvedContent: string;
+}
+
+export interface PromptState {
+	mainPromptId: string;
+	moduleIds: string[];
+	moduleOptions: ModuleOptions;
+	defaultCotLanguage: LanguageCode;
+	themeText: string;
+}
+
+export interface ModelRef {
+	provider: string;
+	id: string;
+	[key: string]: unknown;
+}
+
+export type SubagentStatus = "running" | "done" | "error" | "aborted";
+
+export interface SubagentRecordSnapshot {
+	id: string;
+	role: string;
+	task: string;
+	mainPrompt: string;
+	readOnly: boolean;
+	modelId: string;
+	status: SubagentStatus;
+	startedAt: number;
+	endedAt: number | null;
+	currentTool: string;
+	preview: string;
+	chars: number;
+	output: string;
+	error: string;
+}

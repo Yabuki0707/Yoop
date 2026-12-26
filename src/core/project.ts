@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { PROJECT_DIR_NAME, ensureDir, readJsonSafe, writeJsonAtomic, recordRecentProject } from "./paths.mjs";
+import { PROJECT_DIR_NAME, ensureDir, readJsonSafe, writeJsonAtomic, recordRecentProject } from "./paths.js";
+import type { LoadedProject, PermissionTier, ProjectConfig } from "./types.js";
 
 export const DEFAULT_THEME_TEMPLATE = `# 主题提示词
 
@@ -17,24 +18,32 @@ export const DEFAULT_THEME_TEMPLATE = `# 主题提示词
 - 叙述视角默认值：
 `;
 
-export function getProjectConfigDir(projectRoot) {
+export interface InitProjectOptions {
+	name?: string | undefined;
+	permission?: PermissionTier | undefined;
+	mainPrompt?: string | null | undefined;
+	modules?: string[] | null | undefined;
+	themeContent?: string | undefined;
+}
+
+export function getProjectConfigDir(projectRoot: string): string {
 	return path.join(path.resolve(projectRoot), PROJECT_DIR_NAME);
 }
 
-export function getProjectConfigFile(projectRoot) {
+export function getProjectConfigFile(projectRoot: string): string {
 	return path.join(getProjectConfigDir(projectRoot), "config.json");
 }
 
-export function getProjectThemeFile(projectRoot) {
+export function getProjectThemeFile(projectRoot: string): string {
 	return path.join(getProjectConfigDir(projectRoot), "theme.md");
 }
 
-export function isYoopProject(dir) {
+export function isYoopProject(dir: string | null | undefined): boolean {
 	if (!dir) return false;
 	return fs.existsSync(getProjectConfigDir(dir));
 }
 
-export function findYoopProjectUpward(startDir) {
+export function findYoopProjectUpward(startDir: string): string | null {
 	let cur = path.resolve(startDir);
 	while (true) {
 		if (isYoopProject(cur)) return cur;
@@ -44,19 +53,22 @@ export function findYoopProjectUpward(startDir) {
 	}
 }
 
-export function initYoopProject(projectRoot, options = {}) {
+export function initYoopProject(
+	projectRoot: string,
+	options: InitProjectOptions = {},
+): Omit<LoadedProject, "theme"> {
 	const abs = path.resolve(projectRoot);
 	const metaDir = getProjectConfigDir(abs);
 	ensureDir(abs);
 	ensureDir(metaDir);
 
 	const configFile = getProjectConfigFile(abs);
-	const existing = readJsonSafe(configFile, null);
-	const config = existing ?? {
+	const existing = readJsonSafe<ProjectConfig | null>(configFile, null);
+	const config: ProjectConfig = existing ?? {
 		name: options.name || path.basename(abs),
 		createdAt: new Date().toISOString(),
 		permission: options.permission || "ask",
-		mainPrompt: options.mainPrompt || null,
+		mainPrompt: options.mainPrompt ?? null,
 		modules: Array.isArray(options.modules) ? options.modules : null,
 	};
 	writeJsonAtomic(configFile, config);
@@ -70,15 +82,13 @@ export function initYoopProject(projectRoot, options = {}) {
 	return { root: abs, metaDir, configFile, themeFile, config };
 }
 
-export function loadProject(projectRoot) {
+export function loadProject(projectRoot: string): LoadedProject | null {
 	const abs = path.resolve(projectRoot);
-	if (!isYoopProject(abs)) {
-		return null;
-	}
+	if (!isYoopProject(abs)) return null;
 	const metaDir = getProjectConfigDir(abs);
 	const configFile = getProjectConfigFile(abs);
 	const themeFile = getProjectThemeFile(abs);
-	const config = readJsonSafe(configFile, {
+	const config = readJsonSafe<ProjectConfig>(configFile, {
 		name: path.basename(abs),
 		permission: "ask",
 		mainPrompt: null,
@@ -89,17 +99,17 @@ export function loadProject(projectRoot) {
 	return { root: abs, metaDir, configFile, themeFile, config, theme };
 }
 
-export function saveProjectConfig(projectRoot, config) {
+export function saveProjectConfig(projectRoot: string, config: ProjectConfig): void {
 	writeJsonAtomic(getProjectConfigFile(projectRoot), config);
 }
 
-export function saveProjectTheme(projectRoot, content) {
+export function saveProjectTheme(projectRoot: string, content: string): void {
 	const themeFile = getProjectThemeFile(projectRoot);
 	ensureDir(path.dirname(themeFile));
 	fs.writeFileSync(themeFile, content, "utf8");
 }
 
-export function isPathInside(targetPath, rootDir) {
+export function isPathInside(targetPath: string, rootDir: string): boolean {
 	const absTarget = path.resolve(targetPath);
 	const absRoot = path.resolve(rootDir);
 	const rel = path.relative(absRoot, absTarget);

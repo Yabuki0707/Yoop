@@ -1,18 +1,13 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import type { ContentFingerprint, FileFingerprintEntry, FingerprintCheckResult } from "./types.js";
 
-/**
- * Normalize CRLF/CR to LF so Windows line-ending conversions don't cause false drift.
- */
-export function normalizeForHash(content) {
+export function normalizeForHash(content: string | null | undefined): string {
 	return String(content ?? "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
 }
 
-/**
- * Compute full SHA-256 hash and short 8-char fingerprint tag (inspired by oh-my-pi hashline snapshot tags).
- */
-export function computeContentFingerprint(content) {
+export function computeContentFingerprint(content: string | null | undefined): ContentFingerprint {
 	const normalized = normalizeForHash(content);
 	const hash = crypto.createHash("sha256").update(normalized, "utf8").digest("hex");
 	const tag = `#${hash.slice(0, 8)}`;
@@ -24,7 +19,12 @@ export function computeContentFingerprint(content) {
 	};
 }
 
-export function computeFileFingerprint(filePath) {
+export interface DiskFileFingerprint extends ContentFingerprint {
+	path: string;
+	mtimeMs: number;
+}
+
+export function computeFileFingerprint(filePath: string): DiskFileFingerprint | null {
 	const abs = path.resolve(filePath);
 	if (!fs.existsSync(abs)) return null;
 	const stat = fs.statSync(abs);
@@ -37,35 +37,25 @@ export function computeFileFingerprint(filePath) {
 	};
 }
 
-/**
- * Per-session (shared between main agent and subagents) file snapshot/fingerprint store.
- * Inspired by can1357/oh-my-pi's InMemorySnapshotStore + stale-detection protocol.
- */
 export class FileFingerprintStore {
-	constructor() {
-		/** @type {Map<string, { hash: string, tag: string, bytes: number, lines: number, mtimeMs: number, recordedAt: number }>} */
-		this.snapshots = new Map();
-	}
+	private readonly snapshots = new Map<string, FileFingerprintEntry>();
 
-	_key(filePath) {
+	private key(filePath: string): string {
 		const abs = path.resolve(filePath);
 		return process.platform === "win32" ? abs.toLowerCase() : abs;
 	}
 
-	get(filePath) {
-		return this.snapshots.get(this._key(filePath)) || null;
+	get(filePath: string): FileFingerprintEntry | null {
+		return this.snapshots.get(this.key(filePath)) ?? null;
 	}
 
-	/**
-	 * Record the live file's fingerprint after a read or successful mutation.
-	 */
-	recordFromDisk(filePath) {
+	recordFromDisk(filePath: string): FileFingerprintEntry | null {
 		const fp = computeFileFingerprint(filePath);
 		if (!fp) {
-			this.snapshots.delete(this._key(filePath));
+			this.snapshots.delete(this.key(filePath));
 			return null;
 		}
-		const entry = {
+		const entry: FileFingerprintEntry = {
 			hash: fp.hash,
 			tag: fp.tag,
 			bytes: fp.bytes,
@@ -73,17 +63,11 @@ export class FileFingerprintStore {
 			mtimeMs: fp.mtimeMs,
 			recordedAt: Date.now(),
 		};
-		this.snapshots.set(this._key(filePath), entry);
+		this.snapshots.set(this.key(filePath), entry);
 		return entry;
 	}
 
-	/**
-	 * Check whether a write or edit is safe against external mid-session modifications.
-	 * Returns:
-	 *   { ok: true, isNew: boolean, tag?: string }
-	 *   { ok: false, code: "MISSING" | "UNREAD" | "STALE", reason: string, expectedTag?: string, liveTag?: string }
-	 */
-	checkBeforeMutation(filePath, toolName) {
+	checkBeforeMutation(filePath: string, toolName: string): FingerprintCheckResult {
 		const abs = path.resolve(filePath);
 		const live = computeFileFingerprint(abs);
 		const name = String(toolName || "").toLowerCase();
@@ -127,11 +111,11 @@ export class FileFingerprintStore {
 		return { ok: true, isNew: false, tag: live.tag };
 	}
 
-	clear() {
+	clear(): void {
 		this.snapshots.clear();
 	}
 
-	size() {
+	size(): number {
 		return this.snapshots.size;
 	}
 }

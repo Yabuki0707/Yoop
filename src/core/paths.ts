@@ -2,14 +2,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import type { GlobalSettings, YoopPaths } from "./types.js";
 
 export const PROJECT_DIR_NAME = ".yoop";
 
-export function getYoopHome() {
+export function getYoopHome(): string {
 	return process.env.YOOP_HOME ? path.resolve(process.env.YOOP_HOME) : path.join(os.homedir(), ".yoop");
 }
 
-export function getYoopPaths() {
+export function getYoopPaths(): YoopPaths {
 	const home = getYoopHome();
 	return {
 		home,
@@ -24,14 +25,13 @@ export function getYoopPaths() {
 	};
 }
 
-export function getPiFallbackAgentDir() {
+export function getPiFallbackAgentDir(): string {
 	return process.env.PI_CODING_AGENT_DIR
 		? path.resolve(process.env.PI_CODING_AGENT_DIR)
 		: path.join(os.homedir(), ".pi", "agent");
 }
 
-export function resolveUserSpecialDir(kind) {
-	// kind: "desktop" | "documents"
+export function resolveUserSpecialDir(kind: "desktop" | "documents"): string {
 	if (process.platform === "win32") {
 		const winName = kind === "desktop" ? "Desktop" : "MyDocuments";
 		try {
@@ -45,65 +45,60 @@ export function resolveUserSpecialDir(kind) {
 			// fallback below
 		}
 	}
-	const fallback = path.join(os.homedir(), kind === "desktop" ? "Desktop" : "Documents");
-	return fallback;
+	return path.join(os.homedir(), kind === "desktop" ? "Desktop" : "Documents");
 }
 
-export function ensureDir(dir) {
+export function ensureDir(dir: string): string {
 	fs.mkdirSync(dir, { recursive: true });
 	return dir;
 }
 
-export function readJsonSafe(filePath, fallback) {
+export function readJsonSafe<T>(filePath: string, fallback: T): T {
 	try {
 		if (!fs.existsSync(filePath)) return fallback;
-		return JSON.parse(fs.readFileSync(filePath, "utf8"));
+		return JSON.parse(fs.readFileSync(filePath, "utf8")) as T;
 	} catch {
 		return fallback;
 	}
 }
 
-export function writeJsonAtomic(filePath, data) {
+export function writeJsonAtomic(filePath: string, data: unknown): void {
 	ensureDir(path.dirname(filePath));
 	const tmp = `${filePath}.${process.pid}.tmp`;
 	fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, "utf8");
 	fs.renameSync(tmp, filePath);
 }
 
-export function loadGlobalSettings() {
+export function loadGlobalSettings(): GlobalSettings {
 	const paths = getYoopPaths();
-	const defaults = {
+	const defaults: GlobalSettings = {
 		uiLanguage: "zh-CN",
 		defaultCotLanguage: "zh-CN",
 		defaultMainPrompt: "anti-fish-bagu",
 		defaultModules: [],
 		defaultPermission: "ask",
-		autoAllowBash: false,
 		defaultProvider: undefined,
 		defaultModel: undefined,
 		defaultThinkingLevel: "medium",
 		externalEditor: process.env.EDITOR || (process.platform === "win32" ? "notepad" : "vi"),
 	};
-	const saved = readJsonSafe(paths.settingsFile, {});
+	const saved = readJsonSafe<Partial<GlobalSettings>>(paths.settingsFile, {});
 	return { ...defaults, ...saved };
 }
 
-export function saveGlobalSettings(next) {
-	const paths = getYoopPaths();
-	writeJsonAtomic(paths.settingsFile, next);
+export function saveGlobalSettings(next: GlobalSettings): void {
+	writeJsonAtomic(getYoopPaths().settingsFile, next);
 }
 
-export function loadRecentProjects() {
-	const paths = getYoopPaths();
-	const list = readJsonSafe(paths.recentFile, []);
+export function loadRecentProjects(): string[] {
+	const list = readJsonSafe<unknown>(getYoopPaths().recentFile, []);
 	if (!Array.isArray(list)) return [];
-	return list.filter((p) => typeof p === "string" && fs.existsSync(path.join(p, PROJECT_DIR_NAME)));
+	return list.filter((p): p is string => typeof p === "string" && fs.existsSync(path.join(p, PROJECT_DIR_NAME)));
 }
 
-export function recordRecentProject(projectRoot) {
+export function recordRecentProject(projectRoot: string): void {
 	const paths = getYoopPaths();
 	const abs = path.resolve(projectRoot);
 	const current = loadRecentProjects().filter((p) => path.resolve(p).toLowerCase() !== abs.toLowerCase());
-	const next = [abs, ...current].slice(0, 15);
-	writeJsonAtomic(paths.recentFile, next);
+	writeJsonAtomic(paths.recentFile, [abs, ...current].slice(0, 15));
 }

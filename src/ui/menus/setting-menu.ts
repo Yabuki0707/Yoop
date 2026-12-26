@@ -1,0 +1,73 @@
+import { getLanguageMeta } from "../../core/i18n.js";
+import { getYoopPaths, saveGlobalSettings } from "../../core/paths.js";
+import { PERMISSION_TIERS } from "../../core/permissions.js";
+import { getProjectThemeFile } from "../../core/project.js";
+import type { PermissionTier } from "../../core/types.js";
+import type { MenuContext } from "./types.js";
+
+export async function runSettingMenu(ctx: MenuContext): Promise<void> {
+	while (true) {
+		const curLang = getLanguageMeta(ctx.getLang());
+		const picked = await ctx.overlays.selectMenu(ctx.t("settings"), [
+			{ value: "ui_lang", label: `${ctx.t("uiLanguage")}：${curLang.nativeName}` },
+			{
+				value: "default_perm",
+				label: `${ctx.t("defaultPerm")}：${ctx.permLabel(ctx.globalSettings.defaultPermission)}`,
+			},
+			{
+				value: "editor",
+				label: `${ctx.t("externalEditor")}：${ctx.globalSettings.externalEditor}`,
+			},
+			{ value: "info", label: ctx.t("paths") },
+		]);
+		if (!picked) return;
+
+		if (picked === "ui_lang") {
+			const nextLang = await ctx.overlays.pickLanguage(ctx.t("uiLanguage"), ctx.getLang());
+			if (nextLang) {
+				ctx.globalSettings.uiLanguage = nextLang;
+				saveGlobalSettings(ctx.globalSettings);
+				ctx.refreshAutocomplete();
+				ctx.renderHeader();
+				ctx.updateStatusBar();
+			}
+		} else if (picked === "default_perm") {
+			const next = await ctx.overlays.selectMenu(
+				ctx.t("defaultPerm"),
+				PERMISSION_TIERS.map((tItem) => ({
+					value: tItem.id,
+					label: ctx.permLabel(tItem.id),
+					description: tItem.description,
+				})),
+			);
+			if (next) {
+				ctx.globalSettings.defaultPermission = next as PermissionTier;
+				saveGlobalSettings(ctx.globalSettings);
+			}
+		} else if (picked === "editor") {
+			const next = await ctx.overlays.promptTextInput(ctx.t("externalEditor"), {
+				initialValue: ctx.globalSettings.externalEditor,
+			});
+			if (next) {
+				ctx.globalSettings.externalEditor = next;
+				saveGlobalSettings(ctx.globalSettings);
+			}
+		} else if (picked === "info") {
+			const paths = getYoopPaths();
+			const project = ctx.getProject();
+			const agentHandle = ctx.getAgentHandle();
+			await ctx.overlays.showPreview(
+				ctx.t("paths"),
+				[
+					`- ${paths.home}`,
+					`- ${paths.mainPromptsDir}`,
+					`- ${paths.modulesDir}`,
+					`- ${paths.tasteFile}`,
+					`- ${project?.root ?? "-"}`,
+					`- ${project ? getProjectThemeFile(project.root) : "-"}`,
+					`- ${agentHandle?.sessionDir ?? "-"}`,
+				].join("\n"),
+			);
+		}
+	}
+}

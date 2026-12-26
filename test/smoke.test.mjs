@@ -8,7 +8,7 @@ const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "yoop-test-home-"));
 const tmpProj = fs.mkdtempSync(path.join(os.tmpdir(), "yoop-test-proj-"));
 process.env.YOOP_HOME = tmpHome;
 
-const { initYoopProject, isYoopProject, loadProject, saveProjectTheme } = await import("../src/project.mjs");
+const { initYoopProject, isYoopProject, loadProject, saveProjectTheme } = await import("../dist/core/project.js");
 const {
 	composeSystemPrompt,
 	ensureDefaultPromptFiles,
@@ -19,12 +19,12 @@ const {
 	resolveEffectiveBanWords,
 	scanTextForBanWords,
 	getModelSizeHint,
-} = await import("../src/prompts.mjs");
-const { LANGUAGES, t } = await import("../src/i18n.mjs");
-const { buildYoopLogo } = await import("../src/theme.mjs");
-const { evaluateToolPermission, getActiveToolNamesForTier } = await import("../src/permissions.mjs");
-const { FileFingerprintStore, computeContentFingerprint } = await import("../src/fingerprint.mjs");
-const { SubagentManager } = await import("../src/subagents.mjs");
+} = await import("../dist/core/prompts.js");
+const { LANGUAGES, t } = await import("../dist/core/i18n.js");
+const { buildYoopLogo } = await import("../dist/ui/theme.js");
+const { evaluateToolPermission, getActiveToolNamesForTier } = await import("../dist/core/permissions.js");
+const { FileFingerprintStore, computeContentFingerprint } = await import("../dist/core/fingerprint.js");
+const { SubagentManager } = await import("../dist/agent/subagents.js");
 
 test("seeds JSON main prompts (5) and JSON modules (7 incl. ban-words hub + 2 read-only presets + cot-language)", () => {
 	ensureDefaultPromptFiles();
@@ -48,7 +48,6 @@ test("seeds JSON main prompts (5) and JSON modules (7 incl. ban-words hub + 2 re
 	assert.equal(slop.editable, false);
 	assert.equal(slop.target, "hard-ban-words");
 
-	// anti-fish-bagu main prompt must NOT duplicate feiyu-tics phrases
 	const antiFish = mains.find((m) => m.id === "anti-fish-bagu");
 	assert.ok(!antiFish.content.includes("这个我认"));
 	assert.ok(!antiFish.content.includes("手术刀般精准"));
@@ -68,12 +67,10 @@ test("JSON prompts and modules hot-reload on add, modify, and delete without res
 	assert.ok(full.includes("模块正文V1"));
 	assert.ok(!full.includes("简介不注入"));
 
-	// Modify in place (bump mtime by writing different size)
 	fs.writeFileSync(customMain, JSON.stringify({ id: "my-style", label: "自定义主预设", order: 99, content: "版本二_已热更新" }), "utf8");
 	full = composeSystemPrompt({ mainPromptId: "my-style", moduleIds: ["my-mod"], projectRoot: tmpProj });
 	assert.ok(full.includes("版本二_已热更新"));
 
-	// Delete
 	fs.unlinkSync(customMain);
 	fs.unlinkSync(customMod);
 	assert.ok(!listMainPrompts().some((m) => m.id === "my-style"));
@@ -91,20 +88,17 @@ test("unified ban-words merges presets + custom words with deduplication, inject
 	};
 	const eff = resolveEffectiveBanWords(moduleIds, moduleOptions);
 	assert.equal(eff.isEnabled, true);
-	// Duplicates ("仿佛", "说白了") must appear only once!
 	assert.equal(eff.words.filter((w) => w === "仿佛").length, 1);
 	assert.equal(eff.words.filter((w) => w === "说白了").length, 1);
 	assert.ok(eff.wordSources.get("仿佛").has("通用 AI 味禁词"));
 	assert.ok(eff.wordSources.get("仿佛").has("自定义"));
 	assert.ok(eff.words.includes("作者专属禁词"));
 
-	// Injected only ONCE via hard-ban-words (presets not injected separately)
 	const promptOn = composeSystemPrompt({ mainPromptId: "anti-fish-bagu", moduleIds, moduleOptions, projectRoot: tmpProj });
 	assert.equal(promptOn.split("【禁用词与句式】").length - 1, 1);
 	assert.ok(promptOn.includes("作者专属禁词"));
 	assert.ok(promptOn.includes("这个我认"));
 
-	// injectInPrompt = false removes prompt block while write-time scanner still works
 	const promptOff = composeSystemPrompt({
 		mainPromptId: "anti-fish-bagu",
 		moduleIds,
@@ -175,18 +169,23 @@ test("composes all 4 prompt layers in correct order", () => {
 	assert.ok(idxTaste < idxTheme);
 });
 
-test("enforces 3-tier permissions with bash hard-disabled in ask tier and boundary guard", () => {
-	assert.deepEqual(getActiveToolNamesForTier("readonly", true), ["read", "ls", "find", "grep", "subagent"]);
-	assert.deepEqual(getActiveToolNamesForTier("ask", true), ["read", "ls", "find", "grep", "write", "edit", "subagent"]);
-	assert.deepEqual(getActiveToolNamesForTier("auto", false), ["read", "ls", "find", "grep", "write", "edit", "subagent"]);
-	assert.deepEqual(getActiveToolNamesForTier("auto", true), ["read", "ls", "find", "grep", "write", "edit", "bash", "subagent"]);
+test("enforces 3-tier permissions: readonly blocks bash/write, ask confirms bash/write, auto allows both", () => {
+	assert.deepEqual(getActiveToolNamesForTier("readonly"), ["read", "ls", "find", "grep", "subagent"]);
+	assert.deepEqual(getActiveToolNamesForTier("ask"), ["read", "ls", "find", "grep", "write", "edit", "bash", "subagent"]);
+	assert.deepEqual(getActiveToolNamesForTier("auto"), ["read", "ls", "find", "grep", "write", "edit", "bash", "subagent"]);
 
 	assert.equal(evaluateToolPermission({ toolName: "subagent", input: {}, tier: "readonly", projectRoot: tmpProj }).action, "allow");
 	assert.equal(evaluateToolPermission({ toolName: "ls", input: {}, tier: "readonly", projectRoot: tmpProj }).action, "allow");
 	assert.equal(evaluateToolPermission({ toolName: "ls", input: { path: path.join(os.tmpdir(), "outside") }, tier: "auto", projectRoot: tmpProj }).action, "block");
 	assert.equal(evaluateToolPermission({ toolName: "find", input: { pattern: "*.md" }, tier: "ask", projectRoot: tmpProj }).action, "allow");
 	assert.equal(evaluateToolPermission({ toolName: "grep", input: { pattern: "foo" }, tier: "ask", projectRoot: tmpProj }).action, "allow");
-	assert.equal(evaluateToolPermission({ toolName: "bash", input: { command: "ls" }, tier: "ask", projectRoot: tmpProj }).action, "block");
+
+	assert.equal(evaluateToolPermission({ toolName: "bash", input: { command: "ls" }, tier: "readonly", projectRoot: tmpProj }).action, "block");
+	const bashAsk = evaluateToolPermission({ toolName: "bash", input: { command: "echo hi" }, tier: "ask", projectRoot: tmpProj });
+	assert.equal(bashAsk.action, "confirm");
+	assert.equal(bashAsk.toolName, "bash");
+	assert.equal(evaluateToolPermission({ toolName: "bash", input: { command: "echo hi" }, tier: "auto", projectRoot: tmpProj }).action, "allow");
+
 	assert.equal(evaluateToolPermission({ toolName: "write", input: { path: "ch1.md", content: "hi" }, tier: "ask", projectRoot: tmpProj }).action, "confirm");
 	assert.equal(evaluateToolPermission({ toolName: "write", input: { path: path.join(os.tmpdir(), "outside.md"), content: "hi" }, tier: "auto", projectRoot: tmpProj }).action, "block");
 	assert.equal(evaluateToolPermission({ toolName: "edit", input: { path: "ch1.md" }, tier: "readonly", projectRoot: tmpProj }).action, "block");

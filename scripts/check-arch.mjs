@@ -1,0 +1,179 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SRC_DIR = path.join(ROOT, "src");
+const DATA_DIR = path.join(ROOT, "data");
+
+const MAX_LINES_PER_FILE = 380;
+const EXPECTED_LOCALES = [
+	"zh-CN", "zh-TW", "ja", "en", "vi", "es", "ru", "ko", "id",
+	"hi", "bo", "mn", "ug", "fr", "th", "eo", "tr",
+];
+
+const errors = [];
+
+function walk(dir, ext) {
+	if (!fs.existsSync(dir)) return [];
+	const out = [];
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const full = path.join(dir, entry.name);
+		if (entry.isDirectory()) out.push(...walk(full, ext));
+		else if (entry.name.endsWith(ext)) out.push(full);
+	}
+	return out;
+}
+
+function getLayer(relPath) {
+	const norm = relPath.replace(/\\/g, "/");
+	if (norm.startsWith("src/core/")) return "core";
+	if (norm.startsWith("src/agent/")) return "agent";
+	if (norm.startsWith("src/ui/")) return "ui";
+	return "entry";
+}
+
+function extractRelativeImports(code) {
+	const results = [];
+	const re = /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?["'](\.[^"']+)["']/g;
+	let m;
+	while ((m = re.exec(code)) !== null) {
+		results.push(m[1]);
+	}
+	return results;
+}
+
+// 1. No stray legacy .mjs files in src/
+for (const file of walk(SRC_DIR, ".mjs")) {
+	errors.push(`Legacy JS file left in src/: ${path.relative(ROOT, file)}`);
+}
+
+// 2. TypeScript layer boundaries, line count limit, no explicit any / suppressions
+const tsFiles = walk(SRC_DIR, ".ts");
+if (tsFiles.length === 0) {
+	errors.push("No .ts files found under src/");
+}
+
+for (const file of tsFiles) {
+	const rel = path.relative(ROOT, file).replace(/\\/g, "/");
+	const code = fs.readFileSync(file, "utf8");
+	const lines = code.split(/\r?\n/);
+
+	if (lines.length > MAX_LINES_PER_FILE) {
+		errors.push(`${rel}: ${lines.length} lines exceeds max ${MAX_LINES_PER_FILE}`);
+	}
+
+	const layer = getLayer(rel);
+	for (const spec of extractRelativeImports(code)) {
+		const resolved = path.resolve(path.dirname(file), spec.replace(/\.js$/, ".ts"));
+		const targetRel = path.relative(ROOT, resolved).replace(/\\/g, "/");
+		const targetLayer = getLayer(targetRel);
+
+		if (layer === "core" && (targetLayer === "agent" || targetLayer === "ui")) {
+			errors.push(`Layer violation: ${rel} (core) must not import ${targetRel} (${targetLayer})`);
+		}
+		if (layer === "agent" && targetLayer === "ui") {
+			errors.push(`Layer violation: ${rel} (agent) must not import ${targetRel} (ui)`);
+		}
+	}
+
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i];
+		if (/@ts-ignore|@ts-expect-error|@ts-nocheck/.test(line)) {
+			errors.push(`${rel}:${i + 1}: forbidden TypeScript suppression directive`);
+		}
+		if (/\bas\s+any\b|:\s*any\b|<any>/.test(line)) {
+			errors.push(`${rel}:${i + 1}: forbidden explicit 'any' type`);
+		}
+	}
+}
+
+// 3. Validate JSON prompt presets and modules
+const mainDir = path.join(DATA_DIR, "main");
+const modDir = path.join(DATA_DIR, "modules");
+const i18nDir = path.join(DATA_DIR, "i18n");
+
+for (const file of walk(mainDir, ".json")) {
+	const rel = path.relative(ROOT, file).replace(/\\/g, "/");
+	try {
+		const data = JSON.parse(fs.readFileSync(file, "utf8"));
+		if (typeof data.id !== "string" || !data.id.trim()) errors.push(`${rel}: missing string 'id'`);
+		if (typeof data.label !== "string" || !data.label.trim()) errors.push(`${rel}: missing string 'label'`);
+		if (typeof data.content !== "string" || !data.content.trim()) errors.push(`${rel}: missing string 'content'`);
+	} catch (err) {
+		errors.push(`${rel}: invalid JSON (${err.message})`);
+	}
+}
+
+for (const file of walk(modDir, ".json")) {
+	const rel = path.relative(ROOT, file).replace(/\\/g, "/");
+	try {
+		const data = JSON.parse(fs.readFileSync(file, "utf8"));
+		if (typeof data.id !== "string" || !data.id.trim()) errors.push(`${rel}: missing string 'id'`);
+		if (typeof data.label !== "string" || !data.label.trim()) errors.push(`${rel}: missing string 'label'`);
+		if (typeof data.summary !== "string" || !data.summary.trim()) errors.push(`${rel}: missing string 'summary'`);
+		if (data.type === "ban-words-preset") {
+			if (data.editable !== false) errors.push(`${rel}: ban-words-preset must set editable: false`);
+			if (data.target !== "hard-ban-words") errors.push(`${rel}: ban-words-preset must target 'hard-ban-words'`);
+			if (!Array.isArray(data.words) || data.words.length === 0) errors.push(`${rel}: ban-words-preset needs non-empty words[]`);
+		}
+	} catch (err) {
+		errors.push(`${rel}: invalid JSON (${err.message})`);
+	}
+}
+
+// 4. Validate all 17 i18n JSON files: full parity on primary locales, core keys + zero unknown/empty on all
+const PRIMARY_LOCALES = new Set(["zh-CN", "zh-TW", "en"]);
+const CORE_I18N_KEYS = [
+	"tagline", "headerHint", "unbound", "escQuit", "busy", "thinking", "noModel",
+	"cmd_model", "cmd_mode", "cmd_prompt", "cmd_agents", "cmd_project", "cmd_setting",
+	"cmd_new", "cmd_help", "cmd_quit", "selectProject", "switchProject", "permission",
+	"perm_readonly", "perm_ask", "perm_auto", "prompt", "mainPreset", "modules",
+	"tastePrompt", "themePrompt", "preview", "enabled", "disabled", "status", "summary",
+	"appliedContent", "cotLanguage", "viewFullContent", "editFile", "settings",
+	"uiLanguage", "defaultPerm", "paths", "on", "off", "allowEdit", "allow", "deny",
+	"agents", "saved", "interrupted", "help",
+];
+
+const zhPath = path.join(i18nDir, "zh-CN.json");
+if (!fs.existsSync(zhPath)) {
+	errors.push("data/i18n/zh-CN.json is missing");
+} else {
+	const zhKeys = Object.keys(JSON.parse(fs.readFileSync(zhPath, "utf8")));
+	const zhKeySet = new Set(zhKeys);
+	for (const code of EXPECTED_LOCALES) {
+		const file = path.join(i18nDir, `${code}.json`);
+		if (!fs.existsSync(file)) {
+			errors.push(`Missing locale file: data/i18n/${code}.json`);
+			continue;
+		}
+		try {
+			const dict = JSON.parse(fs.readFileSync(file, "utf8"));
+			if (!dict || typeof dict !== "object" || Array.isArray(dict)) {
+				errors.push(`data/i18n/${code}.json: must be a JSON object`);
+				continue;
+			}
+			for (const [k, v] of Object.entries(dict)) {
+				if (!zhKeySet.has(k)) errors.push(`data/i18n/${code}.json: unknown key '${k}'`);
+				if (typeof v !== "string" || v.length === 0) errors.push(`data/i18n/${code}.json: empty value for '${k}'`);
+			}
+			const required = PRIMARY_LOCALES.has(code) ? zhKeys : CORE_I18N_KEYS;
+			for (const key of required) {
+				if (typeof dict[key] !== "string" || dict[key].length === 0) {
+					errors.push(`data/i18n/${code}.json: missing required key '${key}'`);
+				}
+			}
+		} catch (err) {
+			errors.push(`data/i18n/${code}.json: invalid JSON (${err.message})`);
+		}
+	}
+}
+
+if (errors.length > 0) {
+	console.error(`Architecture check failed (${errors.length} issue${errors.length > 1 ? "s" : ""}):`);
+	for (const err of errors) console.error(`  - ${err}`);
+	process.exit(1);
+}
+
+console.log(`Architecture check passed (${tsFiles.length} TS files, ${EXPECTED_LOCALES.length} locales).`);
