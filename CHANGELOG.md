@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.2 (2026-12-27)
+
+### 重构
+- **推倒重做内置拆书 Skill（`data/skills/book-deconstruction`）**：参考 1k+ Star 开源项目思路（`inkos`、`oh-story`、`screenwriting-skills`），去掉重型官僚流程与硬套爽文公式。改为**直接对话拆透、不硬建文件、原文只读一次**；按书选用 4 套镜头（通用骨架 / 语感与活人感 + 原文切片 + `text_stats` / 商业连载 / 短篇反转），仅在用户明确要全书深拆留档时才走 `scripts/split-chapters.mjs` 分批落盘。
+
+### 文档
+- **更新 `README.md`**：新增「内置技能（`/skills`）」章节，完整介绍 `book-deconstruction`、`web-search`、`novel-structure-audit` 三个内置 Skill，并更新 `v1.0.2` 下载与徽章链接。
+
 ## v1.0.1 (2026-12-27)
 
 ### 新增

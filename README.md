@@ -4,13 +4,13 @@
 
 <br/>
 
-[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.1)
+[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.2)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CI%20VERIFY)](https://github.com/Yabuki0707/Yoop/actions)
 [![License](https://img.shields.io/badge/LICENSE-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](./LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TYPESCRIPT-STRICT-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](./tsconfig.json)
 [![Powered by Pi](https://img.shields.io/badge/ENGINE-Pi%20SDK-F97316?style=for-the-badge)](https://github.com/Yabuki0707/Yoop)
-[![Languages](https://img.shields.io/badge/LANGUAGES-17-6366F1?style=for-the-badge)](#%E5%85%AD%E5%A4%A7%E5%AE%9E%E6%88%98%E7%A1%AC%E5%8A%9F%E5%A4%AB)
+[![Languages](https://img.shields.io/badge/LANGUAGES-17-6366F1?style=for-the-badge)](#%E4%B8%83%E5%A4%A7%E5%AE%9E%E6%88%98%E7%A1%AC%E5%8A%9F%E5%A4%AB)
 
 <br/>
 
@@ -19,7 +19,7 @@
 [![🧱 六层提示词](https://img.shields.io/badge/%F0%9F%A7%B1_%E5%85%AD%E5%B1%82%E6%8F%90%E7%A4%BA%E8%AF%8D-18181B?style=for-the-badge)](#1-%E5%85%AD%E5%B1%82%E4%B9%90%E9%AB%98%E5%BC%8F%E5%8F%AF%E7%83%AD%E9%87%8D%E8%BD%BD%E6%8F%90%E7%A4%BA%E8%AF%8Dprompt)
 [![🧠 母语思维链](https://img.shields.io/badge/%F0%9F%A7%A0_%E6%AF%8D%E8%AF%AD%E6%80%9D%E7%BB%B4%E9%93%BE-18181B?style=for-the-badge)](#2-%E6%AF%8D%E8%AF%AD%E6%80%9D%E7%BB%B4%E9%93%BE--think-clean-%E5%AE%88%E5%8D%AB%E6%AF%8D%E8%AF%AD%E8%B4%9E%E6%B4%81)
 [![🪝 Hooks 钩子](https://img.shields.io/badge/%F0%9F%AA%9D_Hooks_%E9%92%A9%E5%AD%90-18181B?style=for-the-badge)](#3-%E7%A1%AE%E5%AE%9A%E6%80%A7%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F%E9%92%A9%E5%AD%90hooks)
-[![📦 Release v1.0.1](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.0.1-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.1)
+[![📦 Release v1.0.2](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.0.2-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.2)
 
 <br/>
 
@@ -67,7 +67,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### 不习惯命令行？直接下载 Release 压缩包
 
-前往 [**Releases v1.0.1**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.1) 下载 `yoop-v1.0.1.zip`，解压后直接双击里面的 **`双击安装-Windows.cmd`** 即可完成安装。
+前往 [**Releases v1.0.2**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.2) 下载 `yoop-v1.0.2.zip`，解压后直接双击里面的 **`双击安装-Windows.cmd`** 即可完成安装。
 
 ### 开发者 / 魔改源码安装
 
@@ -81,7 +81,7 @@ yoop
 
 ---
 
-## 六大实战硬功夫
+## 七大实战硬功夫
 
 ### 1. 六层乐高式可热重载提示词（`/prompt`）
 
@@ -142,7 +142,17 @@ Yoop 做了独家双保险：
 
 ---
 
-### 6. 开源、轻量、极易魔改 & 外部 Agent 协作
+### 6. 开箱即用的内置技能（`/skills`）
+
+遵循渐进式披露、零外部依赖，全部按需触发不抢戏：
+
+- **拆书分析（`book-deconstruction`）**：像懂行的书友兼编辑陪你翻书——小片段直接在对话里拆透、不硬建吃灰文件；按书选镜头（通用骨架 / 语感与活人感 + 原文切片 + `text_stats` 呼吸量化 / 商业连载 / 短篇反转）；长篇才启用零依赖 `split-chapters.mjs` 扫索引与分批笔记，汇总不重扫全书。
+- **联网搜索（`web-search`）**：Tavily 优先、DeepSeek Search API 兜底（缺 Key 自动提示配置，不瞎编结果）。
+- **轻量结构体检（`novel-structure-audit`）**：作者掌握故事，拒绝无脑堆设定象牙塔；仅在你主动要求检查设定/伏笔/连续性时触发。
+
+---
+
+### 7. 开源、轻量、极易魔改 & 外部 Agent 协作
 
 - **纯 TypeScript 清晰三层架构**（`core → agent → ui`，零运行时第三方依赖，由脚本强制校验单文件 ≤380 行与零 `any`），基于轻量 Pi 引擎，没有任何黑盒。
 - **支持非交互管道模式（`-p` / `--print` / `--json`）**，并自带面向外部 Agent 的标准 Skill（[`external-skill/yoop`](external-skill/yoop/SKILL.md)），终端内输入 `/agent-prompt` 即可复制一段提示词，让 Claude Code 等外部 Agent 直接安装调用 Yoop，甚至替你魔改 Yoop。
@@ -158,7 +168,7 @@ Yoop 做了独家双保险：
 |---|---|
 | `/prompt` | 六层提示词编排（身份 / 子代理身份 / 基座 / 主预设 / 模块 / 个人口味 / 单书主题 / 实时预览） |
 | `/hooks` | 生命周期钩子管理（启停 / 预置添加 / 新建 / 逐项修改 / 试跑 / 内外双编 JSON 与脚本） |
-| `/skills` | 技能管理与 `/skill:<名>` 直接调用（内置联网搜索、小说结构轻体检） |
+| `/skills` | 技能管理与 `/skill:<名>` 直接调用（内置拆书、联网搜索、轻量结构体检） |
 | `/model` | 18 家厂商预设管理 + 主模型 / 子代理模型 / 备用模型三槽切换 |
 | `/thinking` | 推理思考强度调节（off / minimal / low / medium / high / xhigh） |
 | `/think-clean` | 洁净历史原生思维链（`/think-clean [n] [--strip]`） |
