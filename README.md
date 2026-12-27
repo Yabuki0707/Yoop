@@ -4,7 +4,7 @@
 
 <br/>
 
-[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.2)
+[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.3)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CI%20VERIFY)](https://github.com/Yabuki0707/Yoop/actions)
 [![License](https://img.shields.io/badge/LICENSE-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](./LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -19,7 +19,7 @@
 [![🧱 六层提示词](https://img.shields.io/badge/%F0%9F%A7%B1_%E5%85%AD%E5%B1%82%E6%8F%90%E7%A4%BA%E8%AF%8D-18181B?style=for-the-badge)](#1-%E5%85%AD%E5%B1%82%E4%B9%90%E9%AB%98%E5%BC%8F%E5%8F%AF%E7%83%AD%E9%87%8D%E8%BD%BD%E6%8F%90%E7%A4%BA%E8%AF%8Dprompt)
 [![🧠 母语思维链](https://img.shields.io/badge/%F0%9F%A7%A0_%E6%AF%8D%E8%AF%AD%E6%80%9D%E7%BB%B4%E9%93%BE-18181B?style=for-the-badge)](#2-%E6%AF%8D%E8%AF%AD%E6%80%9D%E7%BB%B4%E9%93%BE--think-clean-%E5%AE%88%E5%8D%AB%E6%AF%8D%E8%AF%AD%E8%B4%9E%E6%B4%81)
 [![🪝 Hooks 钩子](https://img.shields.io/badge/%F0%9F%AA%9D_Hooks_%E9%92%A9%E5%AD%90-18181B?style=for-the-badge)](#3-%E7%A1%AE%E5%AE%9A%E6%80%A7%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F%E9%92%A9%E5%AD%90hooks)
-[![📦 Release v1.0.2](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.0.2-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.2)
+[![📦 Release v1.0.3](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.0.3-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.3)
 
 <br/>
 
@@ -67,7 +67,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### 不习惯命令行？直接下载 Release 压缩包
 
-前往 [**Releases v1.0.2**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.2) 下载 `yoop-v1.0.2.zip`，解压后直接双击里面的 **`双击安装-Windows.cmd`** 即可完成安装。
+前往 [**Releases v1.0.3**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.3) 下载 `yoop-v1.0.3.zip`，解压后直接双击里面的 **`双击安装-Windows.cmd`** 即可完成安装。
 
 ### 开发者 / 魔改源码安装
 
@@ -146,6 +146,7 @@ Yoop 做了独家双保险：
 
 遵循渐进式披露、零外部依赖，全部按需触发不抢戏：
 
+- **采访式写作（`oil-write`）**：改编自 [`oil-oil/oil-write`](https://github.com/oil-oil/oil-write)（MIT），不替作者编观点和桥段——每轮追问 1–2 个关键问题、按需记录原话轮次（短篇对话内走完不硬建文件）、先定主心骨与大纲、补白处由作者复述后再成文；同时支持**非虚构**（观点文/教程/复盘/长帖）与**轻量故事/章节采访**，并联动 `web-search` 核对一手事实。
 - **拆书分析（`book-deconstruction`）**：像懂行的书友兼编辑陪你翻书——小片段直接在对话里拆透、不硬建吃灰文件；按书选镜头（通用骨架 / 语感与活人感 + 原文切片 + `text_stats` 呼吸量化 / 商业连载 / 短篇反转）；长篇才启用零依赖 `split-chapters.mjs` 扫索引与分批笔记，汇总不重扫全书。
 - **联网搜索（`web-search`）**：Tavily 优先、DeepSeek Search API 兜底（缺 Key 自动提示配置，不瞎编结果）。
 - **轻量结构体检（`novel-structure-audit`）**：作者掌握故事，拒绝无脑堆设定象牙塔；仅在你主动要求检查设定/伏笔/连续性时触发。

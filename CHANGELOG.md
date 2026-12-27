@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.3 (2026-12-27)
+
+### 新增
+- **内置采访式写作 Skill（`data/skills/oil-write`）**：改编自开源项目 [`oil-oil/oil-write`](https://github.com/oil-oil/oil-write)（MIT License），并按 Yoop 生态重构——去掉外部 Skill 依赖，底稿改为**按需落盘**（短篇/单章对话内记轮次不建文件，长文/多轮口述或主动要求时落盘 Markdown），联动内置 `web-search`（一手事实核验）与 `text_stats`（节奏统计）；除**非虚构**（观点文、教程、复盘、长帖）5 步流外，新增**轻量故事/章节采访分支**。
+- **全新莫比乌斯 Y 品牌视觉（纳入发行包）**：包含矢量图标 `docs/assets/logo.svg`、重构后的 `docs/assets/banner.svg`，以及终端启动时渲染的 16×8 真彩半块（`▀`/`▄`）莫比乌斯 Y 徽章（`NO_COLOR` / 非 TTY 自动降级为单色块）。
+
+### 更新
+- 版本号、安装脚本（`install.ps1` / `install.sh`）、`README.md` 与 Banner 统一更新至 `v1.0.3`。
+
 ## v1.0.2 (2026-12-27)
 
 ### 重构

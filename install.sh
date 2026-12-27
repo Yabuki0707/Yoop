@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${YOOP_VERSION:-v1.0.2}"
+VERSION="${YOOP_VERSION:-v1.0.3}"
 REPO="${YOOP_REPO:-Yabuki0707/Yoop}"
 INSTALL_ROOT="${HOME}/.local/share/yoop"
 BIN_DIR="${HOME}/.local/bin"
