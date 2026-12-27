@@ -255,7 +255,7 @@ test("exportBranchToNewSessionFile forks without mutating source and assigns uni
 	assert.notEqual(emptyFork.yoopSessionId, forked.yoopSessionId);
 });
 
-test("subagent identity is decoupled and supports optional armorBreakContent hook", () => {
+test("subagent identity is decoupled, ships armor-break content, and supports optional hook", () => {
 	ensureDefaultPromptFiles();
 	const paths = getYoopPaths();
 	assert.equal(fs.existsSync(paths.subagentIdentityPromptFile), true);
@@ -265,18 +265,24 @@ test("subagent identity is decoupled and supports optional armorBreakContent hoo
 	assert.ok(subNormal.length > 0);
 	assert.notEqual(subNormal, mainId);
 
-	// Empty armorBreakContent falls back to normal content
-	assert.equal(readSubagentIdentityPrompt(true), subNormal);
+	// Seed ships its own uncensored armor-break identity, distinct from main identity
+	const subArmor = readSubagentIdentityPrompt(true);
+	assert.notEqual(subArmor, subNormal);
+	assert.notEqual(subArmor, readIdentityPrompt(true));
 
 	const subComposed = composeSystemPrompt({
 		mainPromptId: "concise-free",
 		isSubagent: true,
 		identityArmorBreak: true,
 	});
-	assert.ok(subComposed.startsWith(subNormal));
+	assert.ok(subComposed.startsWith(subArmor));
+
+	// Empty armorBreakContent falls back to normal content
+	const raw = JSON.parse(fs.readFileSync(paths.subagentIdentityPromptFile, "utf8"));
+	saveRawSubagentIdentityPrompt(JSON.stringify({ ...raw, armorBreakContent: "" }));
+	assert.equal(readSubagentIdentityPrompt(true), subNormal);
 
 	// Custom armorBreakContent hot-reloads immediately
-	const raw = JSON.parse(fs.readFileSync(paths.subagentIdentityPromptFile, "utf8"));
 	saveRawSubagentIdentityPrompt(JSON.stringify({ ...raw, armorBreakContent: "自定义子代理接口内容" }));
 	assert.equal(readSubagentIdentityPrompt(true), "自定义子代理接口内容");
 	assert.equal(readSubagentIdentityPrompt(false), subNormal);

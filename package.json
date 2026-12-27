@@ -1,9 +1,17 @@
 {
   "name": "yoop",
-  "version": "0.1.0",
-  "description": "Yoop (YarnLoop) — 独立终端写作 Agent，底层由 Pi SDK 提供 Agent 能力",
+  "version": "1.0.0",
+  "description": "Yoop (YarnLoop) — 独立终端写作 Agent，开源可装配，基于 Pi 引擎，专注自由创作者的心流",
+  "license": "LicenseRef-MITNC-1.1",
   "type": "module",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Yabuki0707/Yoop.git"
+  },
+  "homepage": "https://github.com/Yabuki0707/Yoop#readme",
+  "bugs": {
+    "url": "https://github.com/Yabuki0707/Yoop/issues"
+  },
   "bin": {
     "yoop": "./bin/yoop.mjs"
   },
@@ -13,7 +21,11 @@
     "data",
     "docs",
     "external-skill",
-    "AGENTS.md"
+    "AGENTS.md",
+    "LICENSE",
+    "README.md",
+    "install.ps1",
+    "install.sh"
   ],
   "scripts": {
     "start": "node ./bin/yoop.mjs",
@@ -21,7 +33,8 @@
     "check:arch": "node ./scripts/check-arch.mjs",
     "build": "tsc",
     "test": "node --test ./test/*.test.mjs",
-    "verify": "npm run typecheck && npm run check:arch && npm run build && npm test"
+    "verify": "npm run typecheck && npm run check:arch && npm run build && npm test",
+    "package:release": "npm run verify && node ./scripts/package-release.mjs"
   },
   "engines": {
     "node": ">=22.19.0"

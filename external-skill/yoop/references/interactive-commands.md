@@ -11,6 +11,7 @@
 | `/mode` | 切换 `readonly` / `ask` / `auto` |
 | `/prompt` | 切换主预设/模块，热编辑身份定义、子代理身份、基座、`taste.md`、`theme.md` |
 | `/skills` / `/skill:<名> [任务]` | 管理或调用内置/项目技能（如 `web-search`、`novel-structure-audit`） |
+| `/hooks` | 管理项目/全局生命周期钩子（启停 / 预置添加 / 试跑 / 内外双编） |
 | `/agents` | 查看/中断子代理 |
 | `/resume` | 恢复历史会话（显示唯一会话号 `s-xxxxxx` 与在线状态） |
 | `/branch` | 原地分叉、带摘要分叉，或导出独立新会话（当前窗口切换 / 新终端并行） |

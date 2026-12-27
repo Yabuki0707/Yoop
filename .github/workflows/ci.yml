@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.19.0"
+          cache: "npm"
+
+      - name: Install Pi engine globally
+        run: npm install -g @earendil-works/pi-coding-agent
+
+      - name: Install dev dependencies
+        run: npm ci
+
+      - name: Run full verification (typecheck, arch, build, tests)
+        run: npm run verify

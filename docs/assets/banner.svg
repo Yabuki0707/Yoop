@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Yoop — 开启你的 Yarn Loop">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#07080B"/>
+      <stop offset="55%" stop-color="#0D0F14"/>
+      <stop offset="100%" stop-color="#090A0E"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.15"/>
+      <stop offset="35%" stop-color="#FBBF24" stop-opacity="0.95"/>
+      <stop offset="68%" stop-color="#F97316" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.1"/>
+    </linearGradient>
+    <linearGradient id="silver" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.05"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.05"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="24%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#07080B" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Base obsidian slab -->
+  <rect x="0.5" y="0.5" width="1199" height="319" rx="18" fill="url(#bg)" stroke="#FFFFFF" stroke-opacity="0.14"/>
+  <rect x="1" y="1" width="1198" height="318" rx="17" fill="url(#grid)"/>
+  <rect x="1" y="1" width="1198" height="318" rx="17" fill="url(#spot)"/>
+
+  <!-- Top & bottom hairline bevels -->
+  <line x1="48" y1="24" x2="1152" y2="24" stroke="url(#silver)" stroke-width="1"/>
+  <line x1="48" y1="296" x2="1152" y2="296" stroke="url(#silver)" stroke-width="1"/>
+
+  <!-- Subtle flowing yarn-loop ribbons across right side -->
+  <path d="M 50 245 C 240 215, 360 85, 580 140 C 780 190, 930 70, 1160 115" fill="none" stroke="url(#amber)" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M 40 262 C 260 235, 390 115, 610 165 C 810 210, 960 95, 1165 138" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M 62 228 C 220 195, 340 68, 555 122 C 755 172, 910 52, 1148 96" fill="none" stroke="#FBBF24" stroke-opacity="0.24" stroke-width="1" stroke-linecap="round"/>
+
+  <!-- Left geometric Yarn Loop emblem -->
+  <g transform="translate(110, 86)">
+    <rect x="0" y="0" width="148" height="148" rx="28" fill="#111319" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.2"/>
+    <path d="M 38 96 C 38 56, 74 42, 96 64 C 118 86, 98 118, 66 110 C 44 104, 48 68, 76 54 C 98 43, 116 58, 112 80" fill="none" stroke="#FBBF24" stroke-width="5.5" stroke-linecap="round"/>
+    <circle cx="112" cy="80" r="5" fill="#F97316"/>
+    <circle cx="38" cy="96" r="3.5" fill="#F2EFE9" fill-opacity="0.85"/>
+  </g>
+
+  <!-- Main Wordmark & Chinese Tagline -->
+  <g transform="translate(302, 134)">
+    <text x="0" y="0" fill="#F2EFE9" font-family="'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="76" font-weight="800" letter-spacing="-1.5">Yoop</text>
+    <rect x="208" y="-44" width="128" height="30" rx="15" fill="#F59E0B" fill-opacity="0.14" stroke="#F59E0B" stroke-opacity="0.48" stroke-width="1"/>
+    <text x="272" y="-24" text-anchor="middle" fill="#FCD34D" font-family="'JetBrains Mono', 'Cascadia Mono', monospace" font-size="14" font-weight="600">v1.0.0 · Pi</text>
+
+    <text x="2" y="44" fill="#E5E0D8" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif" font-size="25" font-weight="600" letter-spacing="1.2">开启你的 Yarn Loop — 为自由创作者打造的终端写作 Agent</text>
+    <text x="2" y="80" fill="#9CA3AF" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif" font-size="16" font-weight="400">反官僚流程 · 乐高式可装配提示词 · 母语思维链洁净 · 零设定蛀虫 · 开源可魔改</text>
+  </g>
+
+  <!-- Corner mono meta -->
+  <text x="1148" y="280" text-anchor="end" fill="#6B7280" font-family="'JetBrains Mono', 'Cascadia Mono', monospace" font-size="12">MITNC-1.1  ·  TypeScript  ·  Zero Runtime Deps</text>
+</svg>

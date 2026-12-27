@@ -7,11 +7,15 @@
 | 用途 | 路径 | 生效范围 |
 | --- | --- | --- |
 | 全局设置 | `~/.yoop/settings.json` | 全局 |
+| 主 / 子代理身份 | `~/.yoop/prompts/identity.json` / `subagent-identity.json` | 热加载（含无审查破甲字段） |
+| 标准写作基座 | `~/.yoop/prompts/craft-base.json` | 热加载（按 `useBase` 挂载） |
 | 主系统提示词预设 | `~/.yoop/prompts/main/*.json` | 热加载 |
 | 系统提示词模块 | `~/.yoop/prompts/modules/*.json` | 热加载 |
 | 个人喜好提示词 | `~/.yoop/prompts/taste.md` | 全局常驻 |
 | 主题提示词 | `<项目>/.yoop/theme.md` | 单项目 |
 | 项目配置 | `<项目>/.yoop/config.json` | 单项目 |
+| 全局 / 项目 Hooks | `~/.yoop/hooks.json` / `<项目>/.yoop/hooks.json` | 全局 / 单项目 |
+| 预置 Hook 脚本 | `~/.yoop/hook-scripts/*.mjs` | 全局（支持自由编辑） |
 | 厂商与 API 配置 | `~/.yoop/agent/providers.json` | 全局（勿写 `~/.pi/agent/`） |
 | 全局 Skills | `~/.yoop/skills/` | 全局（含默认初始技能释放副本） |
 | 项目 Skills | `<项目>/.yoop/skills/` | 单项目（优先级最高） |
@@ -35,7 +39,7 @@
 
 ### 普通模块 `~/.yoop/prompts/modules/<id>.json`
 
-内置普通模块：`zh-punctuation`、`mobile-linebreaks`、`canon-strict`、`cot-language`、`multi-draft-subagents`。
+内置普通模块：`zh-punctuation`、`mobile-linebreaks`、`canon-strict`、`cot-language`、`multi-draft-subagents`、`human-voice`、`hold-the-weight`、`jailbreak`（无审查破甲创作模块）。
 
 ```json
 {
@@ -80,7 +84,7 @@
 
 ### 全局设置 `~/.yoop/settings.json`
 
-常用字段：`uiLanguage`（17 语言代码）、`defaultCotLanguage`、`defaultMainPrompt`、`defaultModules`、`defaultPermission`（`readonly` / `ask` / `auto`）、`defaultProvider`、`defaultModel`、`subagentProvider`、`subagentModel`、`fallbackProvider`、`fallbackModel`、`disabledSkills`、`defaultThinkingLevel`、`externalEditor`、`identityArmorBreak`（身份定义破甲：开启时身份定义改用 `identity.json` 的 `armorBreakContent`）。
+常用字段：`uiLanguage`（17 语言代码）、`defaultCotLanguage`、`defaultMainPrompt`、`defaultModules`、`defaultPermission`（`readonly` / `ask` / `auto`）、`defaultProvider`、`defaultModel`、`subagentProvider`、`subagentModel`、`fallbackProvider`、`fallbackModel`、`disabledSkills`、`defaultThinkingLevel`、`externalEditor`、`identityArmorBreak`（身份定义破甲：开启时主代理身份改用 `identity.json` 的 `armorBreakContent`，子代理身份改用 `subagent-identity.json` 的 `armorBreakContent`（为空则回退 `content`））。
 
 ### 厂商配置 `~/.yoop/agent/providers.json`
 
@@ -97,5 +101,11 @@ JSON 数组，每项符合 `ConfiguredProvider`：
 
 - 发现优先级（同名覆盖）：`<项目>/.yoop/skills/` > `~/.yoop/skills/` > `~/.agents/skills/`（共享目录只读）。
 - 权限边界：`read` 允许读取上述 3 个技能目录（包括 `readonly` 档）；`write`/`edit` 依然严格锁定在项目目录内。
-- **默认初始技能**：仓库 `data/skills/` 下存放随包分发的默认初始技能（当前仅 `web-search`，面向 Yoop 自身联网考据）。启动时 `ensureDefaultSkills()` 仅在 `~/.yoop/skills/` **缺失对应文件时**复制，不覆盖用户已有修改，也不写入 `~/.agents/skills/`。
+- **默认初始技能**：仓库 `data/skills/` 下存放随包分发的默认初始技能（`web-search` 联网考据、`novel-structure-audit` 轻量结构检验）。启动时 `ensureDefaultSkills()` 仅在 `~/.yoop/skills/` **缺失对应文件时**复制，不覆盖用户已有修改，也不写入 `~/.agents/skills/`。
 - `SKILL.md` 必须包含 YAML frontmatter（至少含 `name` 与 `description`）；若某个技能不想自动注入系统提示词，可设置 `disable-model-invocation: true`。
+
+## 4. Hooks 生命周期钩子（`/hooks`）
+
+- 支持 6 种事件：`pre_tool_use`（非 0 退出码硬拦截）、`post_tool_use`、`post_write`（输出附在工具返回里提醒 AI）、`turn_end`、`session_start`、`session_end`（仅在终端提醒用户，不发给 AI）。
+- 支持在 `/hooks` 菜单里按项目/全局启停、增删改、试跑，以及终端内/外部编辑器双编 `hooks.json` 与 `~/.yoop/hook-scripts/*.mjs` 预置脚本。
+- 内置 4 个默认关闭的预置：`post-write-stats-prompt`（写后提示 AI 识别正文并调 `text_stats` 报字数节奏）、`post-write-punctuation-check`（中文标点硬伤体检）、`turn-end-git-reminder`（Git 过量改动仅提醒作者）、`turn-end-notify`（写作完成响铃/桌面通知）。
