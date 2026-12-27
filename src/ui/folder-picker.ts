@@ -28,7 +28,8 @@ export function normalizePickedPath(raw: string | null | undefined): string | nu
 	if (!s) return null;
 	if (s === "~") return path.resolve(os.homedir());
 	if (s.startsWith("~/") || s.startsWith("~\\")) {
-		return path.resolve(path.join(os.homedir(), s.slice(2)));
+		const parts = s.slice(2).split(/[\\/]+/).filter(Boolean);
+		return path.resolve(path.join(os.homedir(), ...parts));
 	}
 	return path.resolve(s);
 }
