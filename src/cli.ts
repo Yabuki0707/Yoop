@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
 	parsePermissionTierArg,
 	parseThinkingLevelArg,
@@ -26,8 +28,20 @@ if (args.includes("--help") || args.includes("-h")) {
 	process.exit(0);
 }
 
+function readPackageVersion(): string {
+	try {
+		const pkgPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../package.json");
+		const parsed = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as { version?: unknown };
+		return typeof parsed.version === "string" && parsed.version.trim()
+			? parsed.version.trim()
+			: "0.0.0";
+	} catch {
+		return "0.0.0";
+	}
+}
+
 if (args.includes("--version") || args.includes("-v")) {
-	console.log("yoop 0.1.0 (YarnLoop)");
+	console.log(`yoop ${readPackageVersion()} (YarnLoop)`);
 	process.exit(0);
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "yoop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Yoop (YarnLoop) — 独立终端写作 Agent，开源可装配，基于 Pi 引擎，专注自由创作者的心流",
   "license": "LicenseRef-MITNC-1.1",
   "type": "module",

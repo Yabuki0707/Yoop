@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.1 (2026-12-27)
+
+### 新增
+- **内置拆书 skill（`data/skills/book-deconstruction`）**：参考社区高价值拆书方法论，按三层渐进式披露编写。包含零依赖 Node.js 章节扫描与分批切分脚本（`scripts/split-chapters.mjs`）、六维拆书/双时间线/三维节奏/ABC 爽点钩子与爆款机制参考（`references/framework.md`）、分批事实卡与报告模板（`references/chapter-card-template.md`）以及问题导向对标诊断表（`references/diagnosis.md`）。
+
+### 修复
+- **`yoop --version` 版本号显示错误**：从硬编码 `0.1.0` 改为动态读取 `package.json` 中的版本号。
+- **安装脚本与 README 链接更新**：默认版本统一指向 `v1.0.1`。
+
 ## v1.0.0 (2026-12-27)
 
 Yoop（YarnLoop）首个正式开源版本，面向自由创作者的独立终端写作 Agent（基于 Pi 引擎，采用 MITNC-1.1 许可）。
