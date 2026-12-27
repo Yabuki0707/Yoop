@@ -7,12 +7,13 @@ import {
 	runHeadlessPrompt,
 } from "./agent/headless.js";
 import { YoopApp } from "./ui/app.js";
-import { YOOP_LOGO } from "./ui/theme.js";
+import { buildYoopLogo } from "./ui/theme.js";
 
 const args = process.argv.slice(2);
 
 if (args.includes("--help") || args.includes("-h")) {
-	console.log(YOOP_LOGO.join("\n"));
+	const colorized = Boolean(process.stdout.isTTY && !process.env.NO_COLOR);
+	console.log(buildYoopLogo("开启你的Yarn Loop", colorized).join("\n"));
 	console.log(`
   yoop                                    启动交互终端并选择项目
   yoop --project <dir>                    指定项目目录

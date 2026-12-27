@@ -66,7 +66,7 @@ export function renderHeaderBanner(
 	headerHint: string,
 ): void {
 	headerBox.clear();
-	const logoText = buildYoopLogo(tagline).map((l) => c.brand(l)).join("\n");
+	const logoText = buildYoopLogo(tagline).join("\n");
 	headerBox.addChild(new tuiLib.Spacer(1));
 	headerBox.addChild(new tuiLib.Text(logoText, 1, 0));
 	headerBox.addChild(new tuiLib.Text(c.subtle(`  ${headerHint}`), 1, 0));

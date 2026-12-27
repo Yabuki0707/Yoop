@@ -34,13 +34,73 @@ export const c = {
 	selectedBg: ansi("48;2;64;49;34;38;5;255"),
 };
 
-export function buildYoopLogo(tagline = "开启你的Yarn Loop"): string[] {
-	return [
-		"  ╭──╮  ╭──╮",
-		"  ╰╮ ╰──╯ ╭╯   Yoop",
-		`   ╰╮ ╭╮ ╭╯    ${tagline}`,
-		"    ╰─╯╰─╯",
-	];
+const LOGO_PALETTE: Record<string, string> = {
+	a: "251;191;36",
+	b: "253;224;71",
+	c: "245;158;11",
+	d: "154;52;18",
+	e: "180;83;9",
+	f: "249;115;22",
+	g: "217;119;6",
+	h: "234;88;12",
+};
+
+const LOGO_PIXELS = [
+	".aaaa......bbbb.",
+	".aaaaa....bbbbb.",
+	"aaa.aaa..bbb.bbb",
+	"aaa..aa..bb..bbb",
+	".cc..ccdaaa..aa.",
+	".ccc..daaa..aaa.",
+	"..ccc..aa..aaa..",
+	"...cceaaadeaa...",
+	"...eefffddgee...",
+	".....ffeegg.....",
+	".....ff..gg.....",
+	".....ff..ff.....",
+	".....hh..hh.....",
+	".....hh..hh.....",
+	".....hhhhhh.....",
+	"......hhhh......",
+];
+
+function renderLogoRow(top: string, bottom: string, colorized: boolean): string {
+	let out = "";
+	for (let x = 0; x < top.length; x++) {
+		const t = LOGO_PALETTE[top[x] ?? ""];
+		const b = LOGO_PALETTE[bottom[x] ?? ""];
+		if (!t && !b) {
+			out += " ";
+		} else if (t && !b) {
+			out += colorized ? `\x1b[38;2;${t}m▀\x1b[0m` : "▀";
+		} else if (!t && b) {
+			out += colorized ? `\x1b[38;2;${b}m▄\x1b[0m` : "▄";
+		} else if (colorized) {
+			out += `\x1b[38;2;${t};48;2;${b}m▀\x1b[0m`;
+		} else {
+			out += "█";
+		}
+	}
+	return out;
+}
+
+export function buildYoopLogo(
+	tagline = "开启你的Yarn Loop",
+	colorized = !process.env.NO_COLOR,
+): string[] {
+	const lines: string[] = [];
+	const rows = LOGO_PIXELS.length / 2;
+	for (let i = 0; i < rows; i++) {
+		const mark = `  ${renderLogoRow(LOGO_PIXELS[i * 2] ?? "", LOGO_PIXELS[i * 2 + 1] ?? "", colorized)}`;
+		if (i === 3) {
+			lines.push(`${mark}    ${colorized ? c.bold("Yoop") : "Yoop"}`);
+		} else if (i === 4) {
+			lines.push(`${mark}    ${colorized ? c.muted(tagline) : tagline}`);
+		} else {
+			lines.push(mark);
+		}
+	}
+	return lines;
 }
 
 export const YOOP_LOGO = buildYoopLogo("开启你的Yarn Loop");
