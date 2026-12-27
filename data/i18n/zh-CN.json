@@ -22,6 +22,7 @@
   "cmd_mode": "权限档位",
   "cmd_prompt": "提示词编排",
   "cmd_skills": "技能（Skills）管理",
+  "cmd_hooks": "钩子（Hooks）管理与预置",
   "cmd_agents": "子代理",
   "cmd_project": "切换 / 新建项目",
   "cmd_setting": "设置",

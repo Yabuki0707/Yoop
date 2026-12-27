@@ -147,6 +147,7 @@ export interface YoopPaths {
 	activeSessionsDir: string;
 	mailboxDir: string;
 	hooksFile: string;
+	hookScriptsDir: string;
 }
 
 export interface SessionIndexEntry {

@@ -1,9 +1,10 @@
-import { getProjectHooksFile, loadHooks } from "../../core/hooks.js";
+import { getProjectHooksFile, listAllHooks, loadHooks } from "../../core/hooks.js";
 import { getLanguageMeta } from "../../core/i18n.js";
 import { getSharedAgentsSkillsDir, getYoopPaths, saveGlobalSettings } from "../../core/paths.js";
 import { PERMISSION_TIERS } from "../../core/permissions.js";
 import { getProjectThemeFile } from "../../core/project.js";
 import type { PermissionTier, ThinkingDisplayMode } from "../../core/types.js";
+import { runHooksMenu } from "./hooks-menu.js";
 import { runProviderMenu } from "./provider-menu.js";
 import type { MenuContext } from "./types.js";
 
@@ -13,8 +14,15 @@ export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 	while (true) {
 		const curLang = getLanguageMeta(ctx.getLang());
 		const curThinkDisplay = ctx.globalSettings.thinkingDisplay ?? "collapsed";
+		const allHooks = listAllHooks(ctx.getProject()?.root);
+		const enabledHooks = allHooks.filter((h) => h.rule.enabled !== false).length;
 		const picked = await ctx.overlays.selectMenu(ctx.t("settings"), [
 			{ value: "providers", label: "模型厂商与 API 预设 (18 家)" },
+			{
+				value: "hooks",
+				label: `Hooks 生命周期钩子（${enabledHooks}/${allHooks.length}）`,
+				description: "/hooks",
+			},
 			{ value: "ui_lang", label: `${ctx.t("uiLanguage")}：${curLang.nativeName}` },
 			{
 				value: "default_perm",
@@ -45,6 +53,8 @@ export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 
 		if (picked === "providers") {
 			await runProviderMenu(ctx);
+		} else if (picked === "hooks") {
+			await runHooksMenu(ctx);
 		} else if (picked === "ui_lang") {
 			const nextLang = await ctx.overlays.pickLanguage(ctx.t("uiLanguage"), ctx.getLang());
 			if (nextLang) {
@@ -119,6 +129,7 @@ export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 					`- ${getSharedAgentsSkillsDir()} (只读共享)`,
 					`- ${paths.tasteFile}`,
 					`- ${paths.hooksFile} (全局 Hooks)`,
+					`- ${paths.hookScriptsDir} (预置 Hook 脚本目录)`,
 					`- ${project ? getProjectHooksFile(project.root) : "-"} (项目 Hooks · 当前已加载 ${hooks.length} 条)`,
 					`- ${project?.root ?? "-"}`,
 					`- ${project ? getProjectThemeFile(project.root) : "-"}`,

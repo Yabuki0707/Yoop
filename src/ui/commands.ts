@@ -1,6 +1,7 @@
 import { buildExternalAgentPrompt } from "../core/agent-guide.js";
 import { listSkills } from "../core/skills.js";
 import { runAgentsMenu } from "./menus/agents-menu.js";
+import { runHooksMenu } from "./menus/hooks-menu.js";
 import { runModeMenu, runModelMenu, runThinkingMenu } from "./menus/model-menu.js";
 import { pickOrCreateProject } from "./menus/project-menu.js";
 import { runPromptMenu } from "./menus/prompt-menu.js";
@@ -16,6 +17,7 @@ export const SLASH_COMMANDS = [
 	"mode",
 	"prompt",
 	"skills",
+	"hooks",
 	"agents",
 	"resume",
 	"branch",
@@ -84,6 +86,7 @@ export async function dispatchSlashCommand(
 		return;
 	}
 	if (cmd === "agents" || cmd === "agent") return await runAgentsMenu(ctx);
+	if (cmd === "hooks" || cmd === "hook") return await runHooksMenu(ctx);
 	if (cmd === "resume") {
 		return await runResumeMenu(ctx, (file) => handlers.onRestartProject(file));
 	}

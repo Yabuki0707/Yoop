@@ -30,6 +30,7 @@ export function getYoopPaths(): YoopPaths {
 		activeSessionsDir: path.join(home, "sessions-active"),
 		mailboxDir: path.join(home, "mailbox"),
 		hooksFile: path.join(home, "hooks.json"),
+		hookScriptsDir: path.join(home, "hook-scripts"),
 	};
 }
 
