@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.0.4 (2026-12-27)
+
+### 新增
+- **17 语种 README 文档矩阵**：主 `README.md`（简体中文）顶部新增切换栏，并在 `docs/readme/` 下补齐全部其余 16 种内置语言版本（`zh-TW`、`ja`、`en`、`vi`、`es`、`ru`、`ko`、`id`、`hi`、`bo`、`mn`、`ug` RTL、`fr`、`th`、`eo`、`tr`）。
+- **安装与运行时自动识别系统语言**：
+  - `src/core/i18n.ts` 新增 `matchSupportedLanguage` 与 `detectSystemLanguage`（按 `YOOP_LANG` → `LC_ALL` → `LC_MESSAGES` → `LANG` → `Intl.DateTimeFormat` 匹配 17 种语言，区分简繁，未命中回退 `zh-CN`）。
+  - `loadGlobalSettings()` 无用户配置时自动采用检测结果初始化 `uiLanguage` 与 `defaultCotLanguage`。
+  - `install.ps1` / `install.sh` 自动识别系统语言、提示中英自适应，且仅在 `~/.yoop/settings.json` 不存在时写入默认语言配置。
+- **内置最佳实践 Skill（`data/skills/yoop-best-practices`）**：简洁的工作流搭建指南——核心是「单靠 Skill 抹不掉模型的 AI 味」，涵盖副驾驶/全自动/学徒三模式、文档人过眼防屎山、灵感与固定设定的张力、不说人话模型的 4 条退路、像扩散模型一样多版抽卡、滥用无上下文束缚的子代理，以及区分「玩具」与「商业品」。
+
+### 更新
+- 版本号、安装脚本、Banner 及全部 17 份 README 统一更新至 `v1.0.4`。
+
 ## v1.0.3 (2026-12-27)
 
 ### 新增

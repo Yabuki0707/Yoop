@@ -2,9 +2,29 @@
 
 <img src="docs/assets/banner.svg" alt="Yoop — 开启你的 Yarn Loop" width="100%" />
 
+<p align="center">
+  <b>简体中文</b> ·
+  <a href="docs/readme/README.zh-TW.md">繁體中文</a> ·
+  <a href="docs/readme/README.ja.md">日本語</a> ·
+  <a href="docs/readme/README.en.md">English</a> ·
+  <a href="docs/readme/README.vi.md">Tiếng Việt</a> ·
+  <a href="docs/readme/README.es.md">Español</a> ·
+  <a href="docs/readme/README.ru.md">Русский</a> ·
+  <a href="docs/readme/README.ko.md">한국어</a> ·
+  <a href="docs/readme/README.id.md">Bahasa Indonesia</a> ·
+  <a href="docs/readme/README.hi.md">हिन्दी</a> ·
+  <a href="docs/readme/README.bo.md">བོད་ཡིག</a> ·
+  <a href="docs/readme/README.mn.md">Монгол</a> ·
+  <a href="docs/readme/README.ug.md">ئۇيغۇرچە</a> ·
+  <a href="docs/readme/README.fr.md">Français</a> ·
+  <a href="docs/readme/README.th.md">ไทย</a> ·
+  <a href="docs/readme/README.eo.md">Esperanto</a> ·
+  <a href="docs/readme/README.tr.md">Türkçe</a>
+</p>
+
 <br/>
 
-[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.3)
+[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CI%20VERIFY)](https://github.com/Yabuki0707/Yoop/actions)
 [![License](https://img.shields.io/badge/LICENSE-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](./LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -19,7 +39,7 @@
 [![🧱 六层提示词](https://img.shields.io/badge/%F0%9F%A7%B1_%E5%85%AD%E5%B1%82%E6%8F%90%E7%A4%BA%E8%AF%8D-18181B?style=for-the-badge)](#1-%E5%85%AD%E5%B1%82%E4%B9%90%E9%AB%98%E5%BC%8F%E5%8F%AF%E7%83%AD%E9%87%8D%E8%BD%BD%E6%8F%90%E7%A4%BA%E8%AF%8Dprompt)
 [![🧠 母语思维链](https://img.shields.io/badge/%F0%9F%A7%A0_%E6%AF%8D%E8%AF%AD%E6%80%9D%E7%BB%B4%E9%93%BE-18181B?style=for-the-badge)](#2-%E6%AF%8D%E8%AF%AD%E6%80%9D%E7%BB%B4%E9%93%BE--think-clean-%E5%AE%88%E5%8D%AB%E6%AF%8D%E8%AF%AD%E8%B4%9E%E6%B4%81)
 [![🪝 Hooks 钩子](https://img.shields.io/badge/%F0%9F%AA%9D_Hooks_%E9%92%A9%E5%AD%90-18181B?style=for-the-badge)](#3-%E7%A1%AE%E5%AE%9A%E6%80%A7%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F%E9%92%A9%E5%AD%90hooks)
-[![📦 Release v1.0.3](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.0.3-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.3)
+[![📦 Release v1.0.4](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.0.4-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
 
 <br/>
 
@@ -51,7 +71,7 @@
 
 ## ⚡ 一键安装
 
-> 前置要求：**Node.js >= 22.19**（脚本会自动检测并自动安装底层 Pi 引擎 `@earendil-works/pi-coding-agent`）。
+> 前置要求：**Node.js >= 22.19**（脚本会自动检测并自动安装底层 Pi 引擎 `@earendil-works/pi-coding-agent`）。安装脚本与首次启动会自动识别系统语言（支持全部 17 种内置语言，匹配不到时回退 `zh-CN`）。
 
 ### Windows（推荐 · PowerShell 一行搞定，无需管理员权限）
 
@@ -67,7 +87,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### 不习惯命令行？直接下载 Release 压缩包
 
-前往 [**Releases v1.0.3**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.3) 下载 `yoop-v1.0.3.zip`，解压后直接双击里面的 **`双击安装-Windows.cmd`** 即可完成安装。
+前往 [**Releases v1.0.4**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4) 下载 `yoop-v1.0.4.zip`，解压后直接双击里面的 **`双击安装-Windows.cmd`** 即可完成安装。
 
 ### 开发者 / 魔改源码安装
 
@@ -146,6 +166,7 @@ Yoop 做了独家双保险：
 
 遵循渐进式披露、零外部依赖，全部按需触发不抢戏：
 
+- **Yoop 最佳实践（`yoop-best-practices`）**：帮你搭自己的写作工作流——核心前提是单靠 Skill 抹不掉模型的 AI 味；按手里模型区分**副驾驶 / 全自动 / 学徒**三种模式、提示约束松紧、提醒文档人工过眼防屎山、区分网文灵动灵感与固定设定、倡导像扩散模型一样多版**抽卡**。
 - **采访式写作（`oil-write`）**：改编自 [`oil-oil/oil-write`](https://github.com/oil-oil/oil-write)（MIT），不替作者编观点和桥段——每轮追问 1–2 个关键问题、按需记录原话轮次（短篇对话内走完不硬建文件）、先定主心骨与大纲、补白处由作者复述后再成文；同时支持**非虚构**（观点文/教程/复盘/长帖）与**轻量故事/章节采访**，并联动 `web-search` 核对一手事实。
 - **拆书分析（`book-deconstruction`）**：像懂行的书友兼编辑陪你翻书——小片段直接在对话里拆透、不硬建吃灰文件；按书选镜头（通用骨架 / 语感与活人感 + 原文切片 + `text_stats` 呼吸量化 / 商业连载 / 短篇反转）；长篇才启用零依赖 `split-chapters.mjs` 扫索引与分批笔记，汇总不重扫全书。
 - **联网搜索（`web-search`）**：Tavily 优先、DeepSeek Search API 兜底（缺 Key 自动提示配置，不瞎编结果）。
@@ -169,7 +190,7 @@ Yoop 做了独家双保险：
 |---|---|
 | `/prompt` | 六层提示词编排（身份 / 子代理身份 / 基座 / 主预设 / 模块 / 个人口味 / 单书主题 / 实时预览） |
 | `/hooks` | 生命周期钩子管理（启停 / 预置添加 / 新建 / 逐项修改 / 试跑 / 内外双编 JSON 与脚本） |
-| `/skills` | 技能管理与 `/skill:<名>` 直接调用（内置拆书、联网搜索、轻量结构体检） |
+| `/skills` | 技能管理与 `/skill:<名>` 直接调用（内置采访式写作、拆书、联网搜索、轻量结构体检、工作流最佳实践） |
 | `/model` | 18 家厂商预设管理 + 主模型 / 子代理模型 / 备用模型三槽切换 |
 | `/thinking` | 推理思考强度调节（off / minimal / low / medium / high / xhigh） |
 | `/think-clean` | 洁净历史原生思维链（`/think-clean [n] [--strip]`） |

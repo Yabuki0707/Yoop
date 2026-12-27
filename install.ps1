@@ -1,34 +1,64 @@
 ﻿<#
 .SYNOPSIS
-    Yoop (YarnLoop) Windows PowerShell 一键安装脚本
+    Yoop (YarnLoop) Windows PowerShell installer (auto-detects system language)
 .EXAMPLE
     irm https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.ps1 | iex
 #>
 param(
-    [string]$Version = "v1.0.3",
+    [string]$Version = "v1.0.4",
     [string]$Repo = "Yabuki0707/Yoop",
-    [string]$LocalDir = ""
+    [string]$LocalDir = "",
+    [string]$Lang = ""
 )
 
 $ErrorActionPreference = "Stop"
 
+function Resolve-YoopLanguage([string]$Raw) {
+    if (-not $Raw) { return $null }
+    $tag = $Raw.Trim().Split(".")[0].Split("@")[0].Replace("_", "-").ToLowerInvariant()
+    if (-not $tag -or $tag -eq "c" -or $tag -eq "posix") { return $null }
+    if ($tag -eq "zh-tw" -or $tag -eq "zh-hk" -or $tag -eq "zh-mo" -or $tag.Contains("hant")) { return "zh-TW" }
+    if ($tag -eq "zh" -or $tag.StartsWith("zh-")) { return "zh-CN" }
+    $supported = @("ja","en","vi","es","ru","ko","id","hi","bo","mn","ug","fr","th","eo","tr")
+    if ($supported -contains $tag) { return $tag }
+    $primary = $tag.Split("-")[0]
+    if ($supported -contains $primary) { return $primary }
+    return $null
+}
+
+$detectedLang = $null
+foreach ($candidate in @($Lang, $env:YOOP_LANG, $env:LC_ALL, $env:LC_MESSAGES, $env:LANG)) {
+    $detectedLang = Resolve-YoopLanguage $candidate
+    if ($detectedLang) { break }
+}
+if (-not $detectedLang) {
+    try { $detectedLang = Resolve-YoopLanguage (Get-UICulture).Name } catch {}
+}
+if (-not $detectedLang) {
+    try { $detectedLang = Resolve-YoopLanguage (Get-Culture).Name } catch {}
+}
+if (-not $detectedLang) { $detectedLang = "zh-CN" }
+
+$isZh = ($detectedLang -eq "zh-CN" -or $detectedLang -eq "zh-TW")
+function Msg([string]$zh, [string]$en) { if ($isZh) { return $zh } else { return $en } }
 function Write-Step($msg) { Write-Host "▸ $msg" -ForegroundColor Cyan }
 function Write-Ok($msg)   { Write-Host "✓ $msg" -ForegroundColor Green }
 function Write-Warn($msg) { Write-Host "! $msg" -ForegroundColor Yellow }
 
 Write-Host ""
-Write-Host "  ◈ Yoop (YarnLoop) · Windows 安装程序" -ForegroundColor Yellow
+Write-Host (Msg "  ◈ Yoop (YarnLoop) · Windows 安装程序" "  ◈ Yoop (YarnLoop) · Windows Installer") -ForegroundColor Yellow
 Write-Host "  ────────────────────────────────────" -ForegroundColor DarkGray
+Write-Ok (Msg "已自动识别系统语言：$detectedLang" "Auto-detected system language: $detectedLang")
 
-# 1. 检查 Node.js >= 22.19
-Write-Step "检查 Node.js 环境..."
+# 1. Check Node.js >= 22.19
+Write-Step (Msg "检查 Node.js 环境..." "Checking Node.js...")
 $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
 if (-not $nodeCmd) {
     Write-Host ""
-    Write-Host "✕ 未检测到 Node.js。Yoop 需要 Node.js >= 22.19。" -ForegroundColor Red
-    Write-Host "  请先在 PowerShell 执行以下命令安装后重试：" -ForegroundColor White
+    Write-Host (Msg "✕ 未检测到 Node.js。Yoop 需要 Node.js >= 22.19。" "✕ Node.js not found. Yoop requires Node.js >= 22.19.") -ForegroundColor Red
+    Write-Host (Msg "  请先在 PowerShell 执行以下命令安装后重试：" "  Install via PowerShell and try again:") -ForegroundColor White
     Write-Host "    winget install OpenJS.NodeJS.LTS" -ForegroundColor Yellow
-    Write-Host "  或访问：https://nodejs.org/" -ForegroundColor Gray
+    Write-Host (Msg "  或访问：https://nodejs.org/" "  Or visit: https://nodejs.org/") -ForegroundColor Gray
     exit 1
 }
 
@@ -37,34 +67,34 @@ $verParts = $nodeVerRaw.Split(".")
 $major = [int]$verParts[0]
 $minor = [int]$verParts[1]
 if ($major -lt 22 -or ($major -eq 22 -and $minor -lt 19)) {
-    Write-Host "✕ 当前 Node.js 版本为 v$nodeVerRaw，需要 >= v22.19.0。" -ForegroundColor Red
-    Write-Host "  请升级：winget upgrade OpenJS.NodeJS.LTS" -ForegroundColor Yellow
+    Write-Host (Msg "✕ 当前 Node.js 版本为 v$nodeVerRaw，需要 >= v22.19.0。" "✕ Node.js v$nodeVerRaw is too old; >= v22.19.0 is required.") -ForegroundColor Red
+    Write-Host (Msg "  请升级：winget upgrade OpenJS.NodeJS.LTS" "  Upgrade: winget upgrade OpenJS.NodeJS.LTS") -ForegroundColor Yellow
     exit 1
 }
 Write-Ok "Node.js v$nodeVerRaw"
 
-# 2. 检查并安装 Pi 引擎
-Write-Step "检查底层 Pi 引擎 (@earendil-works/pi-coding-agent)..."
+# 2. Check and install Pi engine
+Write-Step (Msg "检查底层 Pi 引擎 (@earendil-works/pi-coding-agent)..." "Checking Pi engine (@earendil-works/pi-coding-agent)...")
 $npmPrefix = (& npm prefix -g).Trim()
 $piPkgPath = Join-Path $npmPrefix "node_modules\@earendil-works\pi-coding-agent\dist\index.js"
 if (-not (Test-Path $piPkgPath)) {
-    Write-Step "正在全局安装 @earendil-works/pi-coding-agent（首次可能耗时 20-60 秒）..."
+    Write-Step (Msg "正在全局安装 @earendil-works/pi-coding-agent（首次可能耗时 20-60 秒）..." "Installing @earendil-works/pi-coding-agent globally (20-60s on first run)...")
     & npm install -g @earendil-works/pi-coding-agent
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "✕ Pi 引擎安装失败，请检查网络后手动运行：npm install -g @earendil-works/pi-coding-agent" -ForegroundColor Red
+        Write-Host (Msg "✕ Pi 引擎安装失败，请检查网络后手动运行：npm install -g @earendil-works/pi-coding-agent" "✕ Failed to install Pi engine. Run manually: npm install -g @earendil-works/pi-coding-agent") -ForegroundColor Red
         exit 1
     }
 }
-Write-Ok "Pi 引擎就绪"
+Write-Ok (Msg "Pi 引擎就绪" "Pi engine ready")
 
-# 3. 准备安装目录
+# 3. Prepare install directory
 $installRoot = Join-Path $env:LOCALAPPDATA "Yoop"
 $appDir = Join-Path $installRoot "app"
 $shimDir = Join-Path $installRoot "shims"
 New-Item -ItemType Directory -Force -Path $installRoot, $shimDir | Out-Null
 
 if ($LocalDir -and (Test-Path (Join-Path $LocalDir "dist\cli.js"))) {
-    Write-Step "从本地压缩包目录安装：$LocalDir"
+    Write-Step (Msg "从本地压缩包目录安装：$LocalDir" "Installing from local directory: $LocalDir")
     if (Test-Path $appDir) { Remove-Item -Recurse -Force $appDir }
     New-Item -ItemType Directory -Force -Path $appDir | Out-Null
     foreach ($item in @("bin", "dist", "data", "docs", "external-skill", "package.json", "LICENSE", "README.md", "AGENTS.md")) {
@@ -80,10 +110,10 @@ if ($LocalDir -and (Test-Path (Join-Path $LocalDir "dist\cli.js"))) {
     $zipPath = Join-Path $tmpDir $zipName
     New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
     try {
-        Write-Step "正在从 GitHub Release 下载 $zipName..."
+        Write-Step (Msg "正在从 GitHub Release 下载 $zipName..." "Downloading $zipName from GitHub Release...")
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         Invoke-WebRequest -Uri $downloadUrl -OutFile $zipPath -UseBasicParsing
-        Write-Step "正在解压到 $appDir..."
+        Write-Step (Msg "正在解压到 $appDir..." "Extracting to $appDir...")
         $extractDir = Join-Path $tmpDir "extracted"
         Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
         $sourceDir = $extractDir
@@ -97,31 +127,41 @@ if ($LocalDir -and (Test-Path (Join-Path $LocalDir "dist\cli.js"))) {
         if (Test-Path $tmpDir) { Remove-Item -Recurse -Force $tmpDir -ErrorAction SilentlyContinue }
     }
 }
-Write-Ok "已部署到 $appDir"
+Write-Ok (Msg "已部署到 $appDir" "Deployed to $appDir")
 
-# 4. 生成 yoop.cmd 与 yoop.ps1 启动器
-Write-Step "注册全局 yoop 命令..."
+# 4. Initialize language in ~/.yoop/settings.json only if not already present
+$yoopHome = if ($env:YOOP_HOME) { $env:YOOP_HOME } else { Join-Path $env:USERPROFILE ".yoop" }
+$settingsPath = Join-Path $yoopHome "settings.json"
+if (-not (Test-Path $settingsPath)) {
+    New-Item -ItemType Directory -Force -Path $yoopHome | Out-Null
+    $initObj = @{ uiLanguage = $detectedLang; defaultCotLanguage = $detectedLang } | ConvertTo-Json
+    [System.IO.File]::WriteAllText($settingsPath, "$initObj`n", [System.Text.UTF8Encoding]::new($false))
+    Write-Ok (Msg "已写入默认语言配置 ($detectedLang)：$settingsPath" "Initialized default language ($detectedLang): $settingsPath")
+}
+
+# 5. Create yoop.cmd and yoop.ps1 shims
+Write-Step (Msg "注册全局 yoop 命令..." "Registering global yoop command...")
 $entryJs = Join-Path $appDir "bin\yoop.mjs"
 $cmdShim = "@echo off`r`nnode `"$entryJs`" %*`r`n"
 $psShim = "& node `"$entryJs`" @args`r`nexit `$LASTEXITCODE`r`n"
 Set-Content -Path (Join-Path $shimDir "yoop.cmd") -Value $cmdShim -Encoding ASCII
 Set-Content -Path (Join-Path $shimDir "yoop.ps1") -Value $psShim -Encoding UTF8
 
-# 5. 添加到用户级 PATH（无需管理员权限）
+# 6. Add to user PATH (no admin required)
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
 $pathItems = @()
 if ($userPath) { $pathItems = $userPath.Split(";") | Where-Object { $_ -ne "" } }
 if ($pathItems -notcontains $shimDir) {
     $newUserPath = (($pathItems + $shimDir) -join ";")
     [Environment]::SetEnvironmentVariable("Path", $newUserPath, "User")
-    Write-Ok "已将 $shimDir 加入用户 PATH"
+    Write-Ok (Msg "已将 $shimDir 加入用户 PATH" "Added $shimDir to user PATH")
 }
 if (($env:Path.Split(";")) -notcontains $shimDir) {
     $env:Path = "$shimDir;$env:Path"
 }
 
 Write-Host ""
-Write-Host "✓ Yoop ($Version) 安装完成！" -ForegroundColor Green
-Write-Host "  新开一个终端，直接输入以下命令启动：" -ForegroundColor White
+Write-Host (Msg "✓ Yoop ($Version) 安装完成！" "✓ Yoop ($Version) installed successfully!") -ForegroundColor Green
+Write-Host (Msg "  新开一个终端，直接输入以下命令启动：" "  Open a new terminal and run:") -ForegroundColor White
 Write-Host "    yoop" -ForegroundColor Yellow
 Write-Host ""

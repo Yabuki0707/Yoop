@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { detectSystemLanguage } from "./i18n.js";
 import type { GlobalSettings, YoopPaths } from "./types.js";
 
 export const PROJECT_DIR_NAME = ".yoop";
@@ -86,9 +87,10 @@ export function writeJsonAtomic(filePath: string, data: unknown): void {
 
 export function loadGlobalSettings(): GlobalSettings {
 	const paths = getYoopPaths();
+	const systemLang = detectSystemLanguage();
 	const defaults: GlobalSettings = {
-		uiLanguage: "zh-CN",
-		defaultCotLanguage: "zh-CN",
+		uiLanguage: systemLang,
+		defaultCotLanguage: systemLang,
 		defaultMainPrompt: "anti-fish-bagu",
 		defaultModules: [],
 		defaultPermission: "ask",

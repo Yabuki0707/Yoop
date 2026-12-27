@@ -29,6 +29,49 @@ export const LANGUAGES: readonly LanguageMeta[] = [
 const DEFAULT_LANG: LanguageMeta = LANGUAGES[0]!;
 const localeCache = new Map<LanguageCode, Record<string, string>>();
 
+function normalizeLocaleTag(raw: string | undefined): string {
+	if (!raw) return "";
+	return raw.trim().split(".")[0]!.split("@")[0]!.replace(/_/g, "-").toLowerCase();
+}
+
+export function matchSupportedLanguage(raw: string | undefined): LanguageCode | null {
+	const tag = normalizeLocaleTag(raw);
+	if (!tag || tag === "c" || tag === "posix") return null;
+	if (tag === "zh-tw" || tag === "zh-hk" || tag === "zh-mo" || tag.includes("hant")) return "zh-TW";
+	if (tag === "zh" || tag.startsWith("zh-")) return "zh-CN";
+	const exact = LANGUAGES.find((l) => l.code.toLowerCase() === tag);
+	if (exact) return exact.code;
+	const primary = tag.split("-")[0]!;
+	const byPrimary = LANGUAGES.find((l) => l.code.toLowerCase() === primary);
+	return byPrimary ? byPrimary.code : null;
+}
+
+export function detectSystemLanguage(
+	env: NodeJS.ProcessEnv = process.env,
+	intlLocale?: string,
+): LanguageCode {
+	const candidates: Array<string | undefined> = [
+		env.YOOP_LANG,
+		env.LC_ALL,
+		env.LC_MESSAGES,
+		env.LANG,
+	];
+	if (intlLocale !== undefined) {
+		candidates.push(intlLocale);
+	} else {
+		try {
+			candidates.push(Intl.DateTimeFormat().resolvedOptions().locale);
+		} catch {
+			// Ignore Intl resolution failures and fall back to default.
+		}
+	}
+	for (const candidate of candidates) {
+		const matched = matchSupportedLanguage(candidate);
+		if (matched) return matched;
+	}
+	return "zh-CN";
+}
+
 function loadLocaleDict(code: LanguageCode): Record<string, string> {
 	const cached = localeCache.get(code);
 	if (cached) return cached;
