@@ -1,3 +1,4 @@
+import { getProjectHooksFile, loadHooks } from "../../core/hooks.js";
 import { getLanguageMeta } from "../../core/i18n.js";
 import { getSharedAgentsSkillsDir, getYoopPaths, saveGlobalSettings } from "../../core/paths.js";
 import { PERMISSION_TIERS } from "../../core/permissions.js";
@@ -28,6 +29,11 @@ export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 				value: "auto_clean_thinking",
 				label: `${ctx.t("autoCleanThinking")}：${ctx.globalSettings.autoCleanThinking ? ctx.t("on") : ctx.t("off")}`,
 				description: "/think-clean",
+			},
+			{
+				value: "identity_armor_break",
+				label: `${ctx.t("identityArmorBreak")}：${ctx.globalSettings.identityArmorBreak ? ctx.t("on") : ctx.t("off")}`,
+				description: "identity.json · armorBreakContent",
 			},
 			{
 				value: "editor",
@@ -83,6 +89,13 @@ export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 				`${ctx.t("autoCleanThinking")}：${ctx.globalSettings.autoCleanThinking ? ctx.t("on") : ctx.t("off")}`,
 				"ok",
 			);
+		} else if (picked === "identity_armor_break") {
+			ctx.globalSettings.identityArmorBreak = !ctx.globalSettings.identityArmorBreak;
+			saveGlobalSettings(ctx.globalSettings);
+			ctx.appendNotice(
+				`${ctx.t("identityArmorBreak")}：${ctx.globalSettings.identityArmorBreak ? ctx.t("on") : ctx.t("off")}`,
+				"ok",
+			);
 		} else if (picked === "editor") {
 			const next = await ctx.overlays.promptTextInput(ctx.t("externalEditor"), {
 				initialValue: ctx.globalSettings.externalEditor,
@@ -95,6 +108,7 @@ export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 			const paths = getYoopPaths();
 			const project = ctx.getProject();
 			const agentHandle = ctx.getAgentHandle();
+			const hooks = loadHooks(project?.root);
 			await ctx.overlays.showPreview(
 				ctx.t("paths"),
 				[
@@ -104,6 +118,8 @@ export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 					`- ${paths.skillsDir}`,
 					`- ${getSharedAgentsSkillsDir()} (只读共享)`,
 					`- ${paths.tasteFile}`,
+					`- ${paths.hooksFile} (全局 Hooks)`,
+					`- ${project ? getProjectHooksFile(project.root) : "-"} (项目 Hooks · 当前已加载 ${hooks.length} 条)`,
 					`- ${project?.root ?? "-"}`,
 					`- ${project ? getProjectThemeFile(project.root) : "-"}`,
 					`- ${agentHandle?.sessionDir ?? "-"}`,

@@ -5,6 +5,7 @@ import type {
 	PiSelectList,
 	PiSelectListTheme,
 } from "../agent/pi-bridge.js";
+import { createNavKeyDeduper } from "./key-dedup.js";
 import { c, selectedRowBg as defaultSelectedRowBg } from "./theme.js";
 
 const PRIMARY_GAP = 2;
@@ -19,8 +20,11 @@ export interface OptionListHelpers {
 	visibleWidth?: ((s: string) => number) | undefined;
 	truncateToWidth?: ((s: string, width: number, ellipsis: string) => string) | undefined;
 	matchesKey?: ((data: string, key: string) => boolean) | undefined;
+	isKeyRepeat?: ((data: string) => boolean) | undefined;
 	keyHelpers?: PiKeyHelpers | undefined;
 	selectedRowBg?: ((s: string) => string) | undefined;
+	dedupWindowMs?: number | undefined;
+	nowFn?: (() => number) | undefined;
 }
 
 export class OptionList implements PiSelectList {
@@ -40,6 +44,7 @@ export class OptionList implements PiSelectList {
 	private readonly matchesKeyFn: ((data: string, key: string) => boolean) | undefined;
 	private readonly keys: PiKeyHelpers | undefined;
 	private readonly rowBg: (s: string) => string;
+	private readonly isDuplicateNav: (data: string) => boolean;
 
 	constructor(
 		items: Array<PiSelectItem<string>>,
@@ -59,6 +64,13 @@ export class OptionList implements PiSelectList {
 		this.matchesKeyFn = helpers.matchesKey;
 		this.keys = helpers.keyHelpers;
 		this.rowBg = helpers.selectedRowBg ?? defaultSelectedRowBg;
+		this.isDuplicateNav = createNavKeyDeduper({
+			windowMs: helpers.dedupWindowMs ?? 24,
+			nowFn: helpers.nowFn,
+			matchesKey: helpers.matchesKey,
+			keyHelpers: helpers.keyHelpers,
+			isKeyRepeat: helpers.isKeyRepeat,
+		});
 	}
 
 	invalidate(): void {}
@@ -146,6 +158,7 @@ export class OptionList implements PiSelectList {
 	handleInput(keyData: string): void {
 		const len = this.filteredItems.length;
 		if (keyData === "\x03") return;
+		if (this.isDuplicateNav(keyData)) return;
 		if (this.isKey(keyData, "escape")) {
 			this.onCancel?.();
 			return;

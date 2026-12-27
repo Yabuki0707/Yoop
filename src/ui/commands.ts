@@ -4,9 +4,10 @@ import { runAgentsMenu } from "./menus/agents-menu.js";
 import { runModeMenu, runModelMenu, runThinkingMenu } from "./menus/model-menu.js";
 import { pickOrCreateProject } from "./menus/project-menu.js";
 import { runPromptMenu } from "./menus/prompt-menu.js";
-import { runBranchMenu, runResumeMenu } from "./menus/session-menu.js";
+import { runBranchMenu, runBtwAction, runResumeMenu } from "./menus/session-menu.js";
 import { runSettingMenu } from "./menus/setting-menu.js";
 import { buildSkillInvocationPrompt, runSkillMenu } from "./menus/skill-menu.js";
+import { runUndoMenu } from "./menus/undo-menu.js";
 import type { MenuContext } from "./menus/types.js";
 
 export const SLASH_COMMANDS = [
@@ -18,6 +19,8 @@ export const SLASH_COMMANDS = [
 	"agents",
 	"resume",
 	"branch",
+	"btw",
+	"undo",
 	"compact",
 	"think-clean",
 	"project",
@@ -85,7 +88,13 @@ export async function dispatchSlashCommand(
 		return await runResumeMenu(ctx, (file) => handlers.onRestartProject(file));
 	}
 	if (cmd === "branch") {
-		return await runBranchMenu(ctx, handlers.onAfterBranch);
+		return await runBranchMenu(ctx, handlers.onAfterBranch, (file) => handlers.onRestartProject(file));
+	}
+	if (cmd === "btw") {
+		return await runBtwAction(ctx, argText);
+	}
+	if (cmd === "undo") {
+		return await runUndoMenu(ctx);
 	}
 	if (cmd === "compact") {
 		return await handlers.onCompact(argText);

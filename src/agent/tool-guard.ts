@@ -1,4 +1,8 @@
+import path from "node:path";
+import type { CheckpointStore } from "../core/checkpoints.js";
+import { previewMutationDiff, type DiffPreviewResult } from "../core/diff.js";
 import type { FileFingerprintStore } from "../core/fingerprint.js";
+import { runHooksForEvent } from "../core/hooks.js";
 import { evaluateToolPermission, resolveToolPath } from "../core/permissions.js";
 import { isPathInside } from "../core/project.js";
 import { resolveEffectiveBanWords, scanTextForBanWordHits, formatBanWordHitsText } from "../core/prompts.js";
@@ -17,6 +21,7 @@ export interface ConfirmWriteRequest {
 	input: Record<string, unknown>;
 	summary: string;
 	target: string;
+	diffPreview?: DiffPreviewResult | null | undefined;
 }
 
 export interface FingerprintGuardEvent {
@@ -35,7 +40,9 @@ export interface ToolGuardContext {
 	buildSystemPrompt: () => string;
 	getPermissionState: () => PermissionState;
 	getPromptState: () => PromptState;
+	getSessionId?: (() => string) | undefined;
 	fingerprintStore: FileFingerprintStore | null;
+	checkpointStore?: CheckpointStore | null | undefined;
 	onConfirmWrite: (req: ConfirmWriteRequest) => Promise<boolean>;
 	confirmPrefix?: string | undefined;
 	rejectReasonBuilder?: ((target: string) => string) | undefined;
@@ -66,8 +73,10 @@ export async function evaluateToolCallGuard(
 	}
 
 	const toolName = String(event.toolName || "").toLowerCase();
+	const target = resolveToolPath(event.input?.path, ctx.projectRoot);
+	const relPath = target ? path.relative(path.resolve(ctx.projectRoot), target).replace(/\\/g, "/") : undefined;
+
 	if (toolName === "write" || toolName === "edit") {
-		const target = resolveToolPath(event.input?.path, ctx.projectRoot);
 		if (target && ctx.fingerprintStore) {
 			const fpCheck = ctx.fingerprintStore.checkBeforeMutation(target, toolName);
 			if (!fpCheck.ok) {
@@ -91,13 +100,34 @@ export async function evaluateToolCallGuard(
 		}
 	}
 
+	const preHook = runHooksForEvent(
+		{
+			event: "pre_tool_use",
+			projectRoot: ctx.projectRoot,
+			sessionId: ctx.getSessionId?.(),
+			toolName,
+			filePath: target ?? undefined,
+			relPath,
+			input: event.input,
+		},
+		{ permissionTier: perm.tier },
+	);
+	if (preHook.blocked) {
+		return { block: true, reason: preHook.blockReason || "被 pre_tool_use Hook 拦截" };
+	}
+
 	if (verdict.action === "confirm") {
 		const summary = ctx.confirmPrefix ? `${ctx.confirmPrefix}${verdict.summary}` : verdict.summary;
+		const diffPreview =
+			(toolName === "write" || toolName === "edit") && target
+				? previewMutationDiff(toolName, target, event.input)
+				: null;
 		const approved = await ctx.onConfirmWrite({
 			toolName: event.toolName,
 			input: event.input ?? {},
 			summary,
 			target: verdict.target,
+			diffPreview,
 		});
 		if (!approved) {
 			const defaultReason =
@@ -111,6 +141,10 @@ export async function evaluateToolCallGuard(
 		}
 	}
 
+	if ((toolName === "write" || toolName === "edit") && target && ctx.checkpointStore) {
+		ctx.checkpointStore.capture(target, toolName, `${toolName} ${relPath || path.basename(target)}`);
+	}
+
 	return undefined;
 }
 
@@ -118,41 +152,69 @@ export async function evaluateToolResultGuard(
 	event: PiToolResultEvent,
 	ctx: ToolGuardContext,
 ): Promise<{ content: PiContentPart[] } | undefined> {
-	if (event.isError || !ctx.fingerprintStore) return undefined;
 	const toolName = String(event.toolName || "").toLowerCase();
 	const target = resolveToolPath(event.input?.path, ctx.projectRoot);
-	if (!target) return undefined;
+	const relPath = target ? path.relative(path.resolve(ctx.projectRoot), target).replace(/\\/g, "/") : undefined;
+	const perm = ctx.getPermissionState();
+	const extra: string[] = [];
 
-	if (toolName === "read") {
-		if (!isPathInside(target, ctx.projectRoot)) return undefined;
-		const entry = ctx.fingerprintStore.recordFromDisk(target);
-		if (entry && Array.isArray(event.content)) {
-			return {
-				content: [...event.content, { type: "text", text: `\n[文件指纹: ${entry.tag} · ${entry.lines} 行]` }],
-			};
-		}
-		return undefined;
-	}
-
-	if (toolName === "write" || toolName === "edit") {
-		const entry = ctx.fingerprintStore.recordFromDisk(target);
-		const ps = ctx.getPromptState();
-		const banEff = resolveEffectiveBanWords(ps.moduleIds, ps.moduleOptions);
-		const extra: string[] = [];
-		if (entry) extra.push(`[文件指纹已更新: ${entry.tag}]`);
-		if (banEff.isEnabled && banEff.onWriteAction === "warn") {
-			const payloadText = getMutationPayloadText(toolName, event.input);
-			const hits = scanTextForBanWordHits(payloadText, ps.moduleIds, ps.moduleOptions);
-			if (hits.length > 0) {
-				extra.push(`[禁词提醒: 命中 ${formatBanWordHitsText(hits)}]`);
-				ctx.onBanWordsWarning?.({ path: target, hits: hits.map((h) => h.word) });
+	if (!event.isError && ctx.fingerprintStore && target) {
+		if (toolName === "read") {
+			if (isPathInside(target, ctx.projectRoot)) {
+				const entry = ctx.fingerprintStore.recordFromDisk(target);
+				if (entry) extra.push(`[文件指纹: ${entry.tag} · ${entry.lines} 行]`);
+			}
+		} else if (toolName === "write" || toolName === "edit") {
+			const entry = ctx.fingerprintStore.recordFromDisk(target);
+			const ps = ctx.getPromptState();
+			const banEff = resolveEffectiveBanWords(ps.moduleIds, ps.moduleOptions);
+			if (entry) extra.push(`[文件指纹已更新: ${entry.tag}]`);
+			if (banEff.isEnabled && banEff.onWriteAction === "warn") {
+				const payloadText = getMutationPayloadText(toolName, event.input);
+				const hits = scanTextForBanWordHits(payloadText, ps.moduleIds, ps.moduleOptions);
+				if (hits.length > 0) {
+					extra.push(`[禁词提醒: 命中 ${formatBanWordHitsText(hits)}]`);
+					ctx.onBanWordsWarning?.({ path: target, hits: hits.map((h) => h.word) });
+				}
 			}
 		}
-		if (extra.length > 0 && Array.isArray(event.content)) {
-			return {
-				content: [...event.content, { type: "text", text: `\n${extra.join("\n")}` }],
-			};
-		}
+	}
+
+	const postTool = runHooksForEvent(
+		{
+			event: "post_tool_use",
+			projectRoot: ctx.projectRoot,
+			sessionId: ctx.getSessionId?.(),
+			toolName,
+			filePath: target ?? undefined,
+			relPath,
+			input: event.input,
+			isError: event.isError,
+		},
+		{ permissionTier: perm.tier },
+	);
+	for (const m of postTool.messages) extra.push(`[Hook] ${m}`);
+
+	if (!event.isError && (toolName === "write" || toolName === "edit") && target) {
+		const postWrite = runHooksForEvent(
+			{
+				event: "post_write",
+				projectRoot: ctx.projectRoot,
+				sessionId: ctx.getSessionId?.(),
+				toolName,
+				filePath: target,
+				relPath,
+				input: event.input,
+			},
+			{ permissionTier: perm.tier },
+		);
+		for (const m of postWrite.messages) extra.push(`[Hook:post_write] ${m}`);
+	}
+
+	if (extra.length > 0 && Array.isArray(event.content)) {
+		return {
+			content: [...event.content, { type: "text", text: `\n${extra.join("\n")}` }],
+		};
 	}
 
 	return undefined;

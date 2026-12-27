@@ -17,6 +17,7 @@ export function getYoopPaths(): YoopPaths {
 		agentDir: path.join(home, "agent"),
 		promptsDir: path.join(home, "prompts"),
 		identityPromptFile: path.join(home, "prompts", "identity.json"),
+		subagentIdentityPromptFile: path.join(home, "prompts", "subagent-identity.json"),
 		craftBasePromptFile: path.join(home, "prompts", "craft-base.json"),
 		mainPromptsDir: path.join(home, "prompts", "main"),
 		modulesDir: path.join(home, "prompts", "modules"),
@@ -25,6 +26,10 @@ export function getYoopPaths(): YoopPaths {
 		settingsFile: path.join(home, "settings.json"),
 		recentFile: path.join(home, "recent.json"),
 		sessionsDir: path.join(home, "sessions"),
+		sessionIndexFile: path.join(home, "sessions-index.json"),
+		activeSessionsDir: path.join(home, "sessions-active"),
+		mailboxDir: path.join(home, "mailbox"),
+		hooksFile: path.join(home, "hooks.json"),
 	};
 }
 
@@ -96,6 +101,7 @@ export function loadGlobalSettings(): GlobalSettings {
 		defaultThinkingLevel: "medium",
 		thinkingDisplay: "collapsed",
 		autoCleanThinking: false,
+		identityArmorBreak: false,
 		externalEditor: process.env.EDITOR || (process.platform === "win32" ? "notepad" : "vi"),
 	};
 	const saved = readJsonSafe<Partial<GlobalSettings>>(paths.settingsFile, {});

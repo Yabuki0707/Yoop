@@ -3,6 +3,7 @@ import { loadTui, type PiContainer, type PiEditor, type PiModelRuntime, type PiT
 import { extractTranscriptMessages } from "../agent/session-history.js";
 import { createYoopModelRuntime, pickInitialModel, type YoopSessionHandle } from "../agent/session.js";
 import { SubagentManager } from "../agent/subagents.js";
+import { runHooksForEvent } from "../core/hooks.js";
 import { t } from "../core/i18n.js";
 import { resolveFallbackModel } from "../core/model-slots.js";
 import { loadGlobalSettings } from "../core/paths.js";
@@ -11,6 +12,7 @@ import { initYoopProject, isYoopProject, loadProject } from "../core/project.js"
 import { ensureDefaultPromptFiles, getModelSizeHint } from "../core/prompts.js";
 import { ensureDefaultSkills } from "../core/skills.js";
 import type { GlobalSettings, LanguageCode, LoadedProject, ModelRef, PermissionState, PermissionTier, PromptState } from "../core/types.js";
+import { createYoopAutocompleteProvider } from "./autocomplete.js";
 import { buildSlashAutocompleteItems, dispatchSlashCommand } from "./commands.js";
 import { bindAppShortcuts } from "./ctrl-c.js";
 import {
@@ -20,6 +22,7 @@ import {
 	renderHeaderBanner,
 	replayTranscriptEntries,
 } from "./layout.js";
+import { MailboxWatcher } from "./mailbox-watcher.js";
 import { pickOrCreateProject } from "./menus/project-menu.js";
 import type { MenuContext } from "./menus/types.js";
 import { OverlayManager } from "./overlays.js";
@@ -38,6 +41,9 @@ function setTerminalTitle(title: string): void {
 
 export class YoopApp {
 	private readonly initialProjectArg: string | null;
+	private readonly initialSessionFile: string | null;
+	private readonly initialPrompt: string | null;
+	private readonly mailboxWatcher: MailboxWatcher;
 	private tuiLib: PiTuiModule | null = null;
 	private tui: PiTuiAltScreen | null = null;
 	private modelRuntime: PiModelRuntime | null = null;
@@ -62,10 +68,15 @@ export class YoopApp {
 	private subagentPanelRenderer: SubagentPanelRenderer | null = null;
 	private readonly subagentManager: SubagentManager;
 
-	constructor(options: { project?: string | null } = {}) {
+	constructor(options: { project?: string | null; sessionFile?: string | null; initialPrompt?: string | null } = {}) {
 		this.initialProjectArg = options.project ?? null;
-		this.subagentManager = new SubagentManager({
-			onChange: (records) => this.subagentPanelRenderer?.render(records),
+		this.initialSessionFile = options.sessionFile ?? null;
+		this.initialPrompt = options.initialPrompt ?? null;
+		this.subagentManager = new SubagentManager({ onChange: (records) => this.subagentPanelRenderer?.render(records) });
+		this.mailboxWatcher = new MailboxWatcher({
+			isBusy: () => this.isBusy,
+			onDeliver: (_msgs, prompt) => { void this.sendUserPrompt(prompt); },
+			onNotice: (msg, level) => this.appendNotice(msg, level),
 		});
 	}
 
@@ -86,7 +97,9 @@ export class YoopApp {
 	private refreshAutocomplete(): void {
 		if (!this.tuiLib || !this.editor) return;
 		const cmds = buildSlashAutocompleteItems((k) => this.t(k));
-		this.editor.setAutocompleteProvider(new this.tuiLib.CombinedAutocompleteProvider(cmds, process.cwd()));
+		this.editor.setAutocompleteProvider(
+			createYoopAutocompleteProvider(this.tuiLib, cmds, () => this.project?.root ?? process.cwd()),
+		);
 	}
 
 	private getEffectivePromptState(): PromptState {
@@ -128,7 +141,7 @@ export class YoopApp {
 		this.tui = tui;
 
 		const statusBar = createStatusBarComponent(tuiLib, () => ({
-			project: this.project, permissionTier: this.getEffectivePermissionState().tier,
+			project: this.project, sessionId: this.agentHandle?.sessionId, permissionTier: this.getEffectivePermissionState().tier,
 			promptState: this.getEffectivePromptState(), model: this.agentHandle?.session.model,
 			thinkingLevel: this.agentHandle?.session.thinkingLevel ?? "", contextUsage: this.agentHandle?.session.getContextUsage?.(),
 			statusText: this.statusText, isBusy: this.isBusy, t: (key) => this.t(key), permLabel: (tier) => this.permLabel(tier),
@@ -177,7 +190,8 @@ export class YoopApp {
 
 		const bound = await this.ensureProjectBound();
 		if (!bound || !this.project) return this.quit();
-		await this.startSessionForProject(this.project);
+		await this.startSessionForProject(this.project, this.initialSessionFile ?? undefined);
+		if (this.initialPrompt) await this.sendUserPrompt(this.initialPrompt);
 	}
 
 	private bindGlobalShortcuts(tuiLib: PiTuiModule, tui: PiTuiAltScreen): void {
@@ -224,20 +238,19 @@ export class YoopApp {
 		return await pickOrCreateProject(this.buildMenuContext(), { mandatory: true });
 	}
 
-	private async startSessionForProject(project: LoadedProject, sessionFile?: string): Promise<void> {
-		if (this.agentHandle) {
-			this.agentHandle.session.dispose();
-			this.agentHandle = null;
-		}
-		this.transcript?.clear();
-		this.toolCards?.clear();
-		this.thinkingBlocks?.clear();
-		this.streamController?.reset();
-		this.renderHeader();
+	private emitLifecycleHook(event: "session_start" | "turn_end" | "session_end"): void {
+		if (!this.project || !this.agentHandle) return;
+		const res = runHooksForEvent({ event, projectRoot: this.project.root, sessionId: this.agentHandle.sessionId }, { permissionTier: this.getEffectivePermissionState().tier });
+		for (const msg of res.messages) this.appendNotice(`[Hook] ${msg}`, "info");
+	}
 
+	private async startSessionForProject(project: LoadedProject, sessionFile?: string): Promise<void> {
+		this.mailboxWatcher.stop();
+		if (this.agentHandle) { this.emitLifecycleHook("session_end"); this.agentHandle.session.dispose(); this.agentHandle = null; }
+		this.transcript?.clear(); this.toolCards?.clear(); this.thinkingBlocks?.clear(); this.streamController?.reset();
+		this.renderHeader(); this.refreshAutocomplete();
 		const model = pickInitialModel(this.availableModels, this.globalSettings, this.piSettingsPath);
 		if (!model) this.appendNotice(this.t("noModelsFound"), "err");
-
 		if (this.modelRuntime && this.overlays) {
 			this.agentHandle = await openConfiguredYoopSession({
 				project, sessionFile, modelRuntime: this.modelRuntime, model,
@@ -248,11 +261,12 @@ export class YoopApp {
 				getCurrentMainModel: () => this.agentHandle?.session.model, appendNotice: (m, l) => this.appendNotice(m, l),
 			});
 			this.agentHandle.session.subscribe((event) => this.streamController?.handleEvent(event));
+			this.mailboxWatcher.start({ sessionId: this.agentHandle.sessionId, projectRoot: project.root, projectName: project.config.name || path.basename(project.root), sessionFile: this.agentHandle.session.sessionFile });
+			this.emitLifecycleHook("session_start");
 		}
-
+		const sid = this.agentHandle?.sessionId ? `  ${c.accent(this.agentHandle.sessionId)}` : "";
 		setTerminalTitle(`Yoop · ${project.config.name || path.basename(project.root)}`);
-		this.appendNotice(`${project.config.name || path.basename(project.root)}  ${c.subtle(project.root)}`, "ok");
-
+		this.appendNotice(`${project.config.name || path.basename(project.root)}${sid}  ${c.subtle(project.root)}`, "ok");
 		if (sessionFile && this.agentHandle && this.tuiLib && this.tui && this.transcript) {
 			const entries = extractTranscriptMessages(this.agentHandle.session.messages);
 			replayTranscriptEntries(this.tuiLib, this.tui, this.transcript, entries, this.thinkingBlocks);
@@ -264,61 +278,36 @@ export class YoopApp {
 	}
 
 	private async runBusy(task: () => Promise<void>): Promise<void> {
-		this.isBusy = true;
-		this.tui?.requestRender();
-		try {
-			await task();
-		} catch (err) {
-			this.streamController?.renderErrorCard(err instanceof Error ? err.message : String(err));
-		} finally {
-			this.isBusy = false;
-			this.statusText = "";
-			this.streamController?.reset();
-			this.tui?.requestRender();
-		}
+		this.isBusy = true; this.mailboxWatcher.setBusy(true); this.tui?.requestRender();
+		try { await task(); } catch (err) { this.streamController?.renderErrorCard(err instanceof Error ? err.message : String(err)); }
+		finally { this.isBusy = false; this.statusText = ""; this.streamController?.reset(); this.tui?.requestRender(); this.mailboxWatcher.setBusy(false); }
 	}
 
 	private async handleRetry(useFallback: boolean): Promise<void> {
 		const session = this.requireReadySession();
 		if (!session) return;
-		await executeRetryAction({
-			session, lastUserPrompt: this.lastUserPrompt, useFallback,
-			availableModels: this.availableModels, globalSettings: this.globalSettings,
-			setStatusText: (s) => { this.statusText = s; }, appendNotice: (m, l) => this.appendNotice(m, l), runBusy: (fn) => this.runBusy(fn),
-		});
+		await executeRetryAction({ session, lastUserPrompt: this.lastUserPrompt, useFallback, availableModels: this.availableModels, globalSettings: this.globalSettings, setStatusText: (s) => { this.statusText = s; }, appendNotice: (m, l) => this.appendNotice(m, l), runBusy: (fn) => this.runBusy(fn) });
 	}
 
 	private requireReadySession() {
-		if (this.isBusy || !this.agentHandle) {
-			this.appendNotice(this.t(this.isBusy ? "generating" : "modelNotReady"), this.isBusy ? "warn" : "err");
-			return null;
-		}
+		if (this.isBusy || !this.agentHandle) { this.appendNotice(this.t(this.isBusy ? "generating" : "modelNotReady"), this.isBusy ? "warn" : "err"); return null; }
 		return this.agentHandle.session;
 	}
 
 	private async handleCompact(extra: string): Promise<void> {
 		const session = this.requireReadySession();
-		if (!session) return;
-		await executeCompactAction({ session, extra, setStatusText: (s) => { this.statusText = s; }, appendNotice: (m, l) => this.appendNotice(m, l), runBusy: (fn) => this.runBusy(fn) });
+		if (session) await executeCompactAction({ session, extra, setStatusText: (s) => { this.statusText = s; }, appendNotice: (m, l) => this.appendNotice(m, l), runBusy: (fn) => this.runBusy(fn) });
 	}
 
 	private async handleThinkClean(rawArgs: string): Promise<void> {
 		const session = this.requireReadySession();
-		if (!session) return;
-		await executeThinkCleanAction({
-			session, modelRuntime: this.modelRuntime, rawArgs,
-			promptState: this.getEffectivePromptState(), thinkingBlocks: this.thinkingBlocks,
-			setStatusText: (s) => { this.statusText = s; }, setAbortController: (ac) => { this.activeTaskAbort = ac; },
-			appendNotice: (m, l) => this.appendNotice(m, l), runBusy: (fn) => this.runBusy(fn),
-		});
+		if (session) await executeThinkCleanAction({ session, modelRuntime: this.modelRuntime, rawArgs, promptState: this.getEffectivePromptState(), thinkingBlocks: this.thinkingBlocks, setStatusText: (s) => { this.statusText = s; }, setAbortController: (ac) => { this.activeTaskAbort = ac; }, appendNotice: (m, l) => this.appendNotice(m, l), runBusy: (fn) => this.runBusy(fn) });
 	}
 
 	private async sendUserPrompt(text: string): Promise<void> {
 		const session = this.requireReadySession();
 		if (!session) return;
-		this.lastUserPrompt = text;
-		this.skipAutoClean = false;
-		this.editor?.addToHistory(text);
+		this.lastUserPrompt = text; this.skipAutoClean = false; this.editor?.addToHistory(text);
 		if (this.transcript && this.tuiLib && this.tui) appendUserMessageToTranscript(this.tuiLib, this.tui, this.transcript, text);
 		await this.runBusy(() => runPromptWithOptionalAutoClean({
 			text, session, modelRuntime: this.modelRuntime,
@@ -327,6 +316,7 @@ export class YoopApp {
 			setStatusText: (s) => { this.statusText = s; }, setAbortController: (ac) => { this.activeTaskAbort = ac; },
 			appendNotice: (m, l) => this.appendNotice(m, l),
 		}));
+		this.emitLifecycleHook("turn_end");
 	}
 
 	private async handleSubmit(rawText: string): Promise<void> {
@@ -336,19 +326,11 @@ export class YoopApp {
 			await dispatchSlashCommand(text, this.buildMenuContext(), {
 				onQuit: () => this.quit(),
 				onRestartProject: async (file) => { if (this.project) await this.startSessionForProject(this.project, file); },
-				onRetry: (fb) => this.handleRetry(fb),
-				onCompact: (extra) => this.handleCompact(extra),
-				onThinkClean: (args) => this.handleThinkClean(args),
+				onRetry: (fb) => this.handleRetry(fb), onCompact: (extra) => this.handleCompact(extra), onThinkClean: (args) => this.handleThinkClean(args),
 				onSendPrompt: (promptText) => this.sendUserPrompt(promptText),
-				onAgentPrompt: (content) => {
-					if (this.transcript && this.tuiLib && this.tui) showAndCopyAgentPrompt(this.tuiLib, this.tui, this.transcript, content, (m, l) => this.appendNotice(m, l));
-				},
+				onAgentPrompt: (content) => { if (this.transcript && this.tuiLib && this.tui) showAndCopyAgentPrompt(this.tuiLib, this.tui, this.transcript, content, (m, l) => this.appendNotice(m, l)); },
 				onAfterBranch: (editorText) => {
-					if (!this.transcript || !this.tuiLib || !this.tui) return;
-					replaySessionAfterBranch({
-						tuiLib: this.tuiLib, tui: this.tui, transcript: this.transcript,
-						toolCards: this.toolCards, thinkingBlocks: this.thinkingBlocks, editor: this.editor, session: this.agentHandle?.session, editorText,
-					});
+					if (this.transcript && this.tuiLib && this.tui) replaySessionAfterBranch({ tuiLib: this.tuiLib, tui: this.tui, transcript: this.transcript, toolCards: this.toolCards, thinkingBlocks: this.thinkingBlocks, editor: this.editor, session: this.agentHandle?.session, editorText });
 				},
 			});
 			return;
@@ -357,15 +339,9 @@ export class YoopApp {
 	}
 
 	quit(): void {
-		this.subagentManager.abortAll();
-		if (this.agentHandle) {
-			try { this.agentHandle.session.dispose(); } catch { /* ignore */ }
-			this.agentHandle = null;
-		}
-		if (this.tui && this.isRunning) {
-			this.isRunning = false;
-			try { this.tui.stop(); } catch { /* ignore */ }
-		}
+		this.mailboxWatcher.stop(); this.subagentManager.abortAll(); this.emitLifecycleHook("session_end");
+		if (this.agentHandle) { try { this.agentHandle.session.dispose(); } catch { /* ignore */ } this.agentHandle = null; }
+		if (this.tui && this.isRunning) { this.isRunning = false; try { this.tui.stop(); } catch { /* ignore */ } }
 		process.exit(0);
 	}
 }

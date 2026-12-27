@@ -25,6 +25,27 @@ export function buildCompactInstructions(extra?: string | undefined): string {
 	return `${NARRATIVE_COMPACT_INSTRUCTIONS}\n\n作者额外重点保留要求：\n${trimmed}`;
 }
 
+export interface FormattedCompactionFailure {
+	message: string;
+	level: "info" | "warn";
+}
+
+export function formatCompactionFailure(rawError: string): FormattedCompactionFailure {
+	const cleaned = (rawError || "")
+		.replace(/^(?:Auto-compaction|Compaction|Context overflow recovery)\s+failed:\s*/i, "")
+		.trim();
+	if (/nothing to compact|session too small/i.test(cleaned)) {
+		return { message: "当前会话内容太少，无需压缩", level: "info" };
+	}
+	if (/already compacted/i.test(cleaned)) {
+		return { message: "当前会话刚压缩过，无需重复压缩", level: "info" };
+	}
+	if (/compaction cancelled|aborted/i.test(cleaned)) {
+		return { message: "已取消上下文压缩", level: "warn" };
+	}
+	return { message: `上下文压缩失败：${cleaned || "未知错误"}`, level: "warn" };
+}
+
 function formatTokenCount(n: number): string {
 	if (n >= 1000) return `${Math.round(n / 1000)}k`;
 	return `${Math.max(0, Math.round(n))}`;

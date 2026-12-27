@@ -5,7 +5,7 @@ import { retryLastTurn } from "../agent/retry.js";
 import { extractTranscriptMessages } from "../agent/session-history.js";
 import { createYoopSession, type YoopSessionHandle } from "../agent/session.js";
 import type { SubagentManager } from "../agent/subagents.js";
-import { buildCompactInstructions } from "../core/compaction.js";
+import { buildCompactInstructions, formatCompactionFailure } from "../core/compaction.js";
 import { resolveFallbackModel, resolveSubagentModel } from "../core/model-slots.js";
 import type { GlobalSettings, LanguageCode, LoadedProject, ModelRef, PermissionState, PromptState } from "../core/types.js";
 import { createYoopAskUiHandler } from "./ask/runner.js";
@@ -68,9 +68,14 @@ export async function executeCompactAction(params: CompactActionParams): Promise
 	}
 	params.setStatusText("压缩上下文中…");
 	await params.runBusy(async () => {
-		const res = await compact.call(params.session, buildCompactInstructions(params.extra));
-		const preview = res.summary.replace(/\s+/g, " ").trim().slice(0, 90);
-		params.appendNotice(`上下文已压缩（压缩前 ${res.tokensBefore} tokens）：${preview}…`, "ok");
+		try {
+			const res = await compact.call(params.session, buildCompactInstructions(params.extra));
+			const preview = res.summary.replace(/\s+/g, " ").trim().slice(0, 90);
+			params.appendNotice(`上下文已压缩（压缩前 ${res.tokensBefore} tokens）：${preview}…`, "ok");
+		} catch (err) {
+			const formatted = formatCompactionFailure(err instanceof Error ? err.message : String(err));
+			params.appendNotice(formatted.message, formatted.level);
+		}
 	});
 }
 
@@ -171,6 +176,7 @@ export function readEffectivePromptState(
 		moduleOptions,
 		defaultCotLanguage: globalSettings.defaultCotLanguage,
 		themeText,
+		identityArmorBreak: globalSettings.identityArmorBreak ?? false,
 		disabledSkills: globalSettings.disabledSkills ?? [],
 	};
 }
@@ -184,9 +190,9 @@ export async function openConfiguredYoopSession(params: OpenConfiguredSessionPar
 		sessionFile: params.sessionFile,
 		getPromptState: params.getPromptState,
 		getPermissionState: params.getPermissionState,
-		onConfirmWrite: async ({ toolName, summary }) => {
+		onConfirmWrite: async ({ toolName, summary, diffPreview }) => {
 			const title = toolName.toLowerCase() === "bash" ? "允许执行" : params.t("allowEdit");
-			return await params.overlays.confirmDialog(title, summary);
+			return await params.overlays.confirmDialog(title, summary, diffPreview);
 		},
 		subagentManager: params.subagentManager,
 		askUiHandler,

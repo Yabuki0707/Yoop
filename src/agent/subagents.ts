@@ -1,8 +1,10 @@
-import { loadPi, type PiAgentSession, type PiModelRuntime } from "./pi-bridge.js";
+import { loadPi, type PiAgentSession, type PiCustomTool, type PiModelRuntime } from "./pi-bridge.js";
 import { composeSystemPrompt } from "../core/prompts.js";
 import { getActiveToolNamesForTier } from "../core/permissions.js";
 import { getYoopPaths } from "../core/paths.js";
+import type { CheckpointStore } from "../core/checkpoints.js";
 import type { FileFingerprintStore } from "../core/fingerprint.js";
+import { createTextStatsToolDefinition } from "./text-stats-tool.js";
 import { createYoopToolGuardExtension, type ConfirmWriteRequest } from "./tool-guard.js";
 import type {
 	LoadedProject,
@@ -72,6 +74,7 @@ export interface RunSubagentOptions {
 	model: ModelRef | undefined;
 	thinkingLevel: ThinkingLevel;
 	fingerprintStore: FileFingerprintStore;
+	checkpointStore?: CheckpointStore | undefined;
 	signal?: AbortSignal | undefined;
 }
 
@@ -205,6 +208,8 @@ export class SubagentManager {
 				defaultCotLanguage: ps.defaultCotLanguage,
 				themeText: ps.themeText,
 				projectRoot: opts.project.root,
+				identityArmorBreak: ps.identityArmorBreak,
+				isSubagent: true,
 				disabledSkills: ps.disabledSkills,
 			});
 			const modeLine = effectiveReadOnly
@@ -219,6 +224,7 @@ export class SubagentManager {
 			getPermissionState: () => effectivePerm,
 			getPromptState: opts.getPromptState,
 			fingerprintStore: opts.fingerprintStore,
+			checkpointStore: opts.checkpointStore,
 			onConfirmWrite: opts.onConfirmWrite,
 			confirmPrefix: `[子代理·${record.role}] `,
 			rejectReasonBuilder: (target) => `作者拒绝了子代理「${record.role}」的操作（${target}）。`,
@@ -257,7 +263,10 @@ export class SubagentManager {
 				retry: { enabled: true, maxRetries: 1 },
 			});
 
-			const allowedTools = getActiveToolNamesForTier(effectivePerm.tier);
+			const allowedTools = getActiveToolNamesForTier(effectivePerm.tier).filter(
+				(name) => name !== "subagent" && name !== "send_message",
+			);
+			const statsTool = await createTextStatsToolDefinition(opts.project.root);
 			const res = await pi.createAgentSession({
 				cwd: opts.project.root,
 				agentDir: paths.agentDir,
@@ -266,6 +275,7 @@ export class SubagentManager {
 				thinkingLevel: opts.thinkingLevel,
 				resourceLoader: loader,
 				tools: allowedTools,
+				customTools: [statsTool as PiCustomTool<never>],
 				sessionManager: pi.SessionManager.inMemory(opts.project.root),
 				settingsManager,
 			});

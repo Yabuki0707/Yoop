@@ -1,6 +1,7 @@
 import { loadTypeBox, type PiCustomTool, type PiModelRuntime } from "./pi-bridge.js";
 import { listMainPrompts } from "../core/prompts.js";
 import { validateAndFormatSubagentFiles } from "../core/subagent-brief.js";
+import type { CheckpointStore } from "../core/checkpoints.js";
 import type { FileFingerprintStore } from "../core/fingerprint.js";
 import type { LoadedProject, ModelRef, PermissionState, PromptState, ThinkingLevel } from "../core/types.js";
 import type { SubagentManager } from "./subagents.js";
@@ -26,6 +27,7 @@ export interface CreateSubagentToolOptions {
 	resolveModel?: ((requestedModel?: string) => { model: ModelRef | undefined; warning?: string | undefined }) | undefined;
 	getThinkingLevel: () => ThinkingLevel;
 	fingerprintStore: FileFingerprintStore;
+	checkpointStore?: CheckpointStore | undefined;
 }
 
 export async function createSubagentToolDefinition(
@@ -85,6 +87,7 @@ export async function createSubagentToolDefinition(
 				model: resolved.model,
 				thinkingLevel: opts.getThinkingLevel(),
 				fingerprintStore: opts.fingerprintStore,
+				checkpointStore: opts.checkpointStore,
 				signal,
 			});
 

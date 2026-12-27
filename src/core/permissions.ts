@@ -28,8 +28,8 @@ export function getPermissionMeta(tier: PermissionTier | string | undefined): Pe
 export function getActiveToolNamesForTier(tier: PermissionTier, includeInteractive = false): string[] {
 	const base =
 		tier === "readonly"
-			? ["read", "ls", "find", "grep", "subagent"]
-			: ["read", "ls", "find", "grep", "write", "edit", "bash", "subagent"];
+			? ["read", "ls", "find", "grep", "text_stats", "subagent", "send_message"]
+			: ["read", "ls", "find", "grep", "text_stats", "write", "edit", "bash", "subagent", "send_message"];
 	return includeInteractive ? [...base, ...ASK_TOOL_NAMES] : base;
 }
 
@@ -55,7 +55,7 @@ export function evaluateToolPermission({
 }: EvaluatePermissionParams): ToolPermissionVerdict {
 	const name = String(toolName || "").toLowerCase();
 
-	if (name === "subagent" || (ASK_TOOL_NAMES as readonly string[]).includes(name)) {
+	if (name === "subagent" || name === "send_message" || (ASK_TOOL_NAMES as readonly string[]).includes(name)) {
 		return { action: "allow" };
 	}
 
@@ -75,7 +75,7 @@ export function evaluateToolPermission({
 		return { action: "allow" };
 	}
 
-	if (name === "read" || name === "ls" || name === "find" || name === "grep") {
+	if (name === "read" || name === "ls" || name === "find" || name === "grep" || name === "text_stats") {
 		const target = resolveToolPath(input?.path, projectRoot);
 		const insideProject = target ? isPathInside(target, projectRoot) : true;
 		const insideExtraRead =

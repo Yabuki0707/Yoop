@@ -26,8 +26,12 @@ test("external-skill/yoop follows Claude Skill spec without references/overview.
 	assert.equal(fm.name, "yoop");
 	assert.ok(fm.description.length > 0 && fm.description.length <= 1024);
 	assert.ok(raw.includes("yoop --project"));
+	assert.ok(raw.includes("-p"));
 	assert.ok(raw.includes("Ctrl+Q"));
 	assert.ok(raw.includes("子代理"));
+	assert.ok(raw.split(/\r?\n/).length <= 50, "external-skill/yoop SKILL.md should stay lean");
+	assert.equal(fs.existsSync(path.join(skillDir, "references", "project-config.md")), true);
+	assert.equal(fs.existsSync(path.join(skillDir, "references", "interactive-commands.md")), true);
 });
 
 test("buildExternalAgentPrompt is concise and points directly to external-skill/yoop", () => {

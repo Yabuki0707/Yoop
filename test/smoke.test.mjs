@@ -28,8 +28,9 @@ const { buildYoopLogo } = await import("../dist/ui/theme.js");
 const { evaluateToolPermission, getActiveToolNamesForTier } = await import("../dist/core/permissions.js");
 const { FileFingerprintStore, computeContentFingerprint } = await import("../dist/core/fingerprint.js");
 const { SubagentManager } = await import("../dist/agent/subagents.js");
+const { loadGlobalSettings, saveGlobalSettings } = await import("../dist/core/paths.js");
 
-test("seeds JSON identity, base prompt, main prompts (5), and modules (11 incl. armor-break, human-voice, hold-the-weight, tiered ban-words)", () => {
+test("seeds JSON identity, base prompt, main prompts (5), and modules (11 incl. jailbreak, human-voice, hold-the-weight, tiered ban-words)", () => {
 	ensureDefaultPromptFiles();
 	const identity = readIdentityPrompt();
 	assert.ok(identity.includes("小说创作搭档yoop"));
@@ -50,11 +51,12 @@ test("seeds JSON identity, base prompt, main prompts (5), and modules (11 incl. 
 	assert.ok(!mods.some((m) => m.id === "no-list-essay"));
 	assert.ok(mods.some((m) => m.id === "human-voice"));
 	assert.ok(mods.some((m) => m.id === "hold-the-weight"));
-	const armor = mods.find((m) => m.id === "armor-break");
-	assert.ok(armor);
-	assert.equal(armor.type, "prompt");
-	assert.equal(armor.editable, true);
-	assert.ok(armor.summary.length > 0);
+	const jailbreak = mods.find((m) => m.id === "jailbreak");
+	assert.ok(jailbreak);
+	assert.equal(jailbreak.order, 70);
+	assert.equal(jailbreak.type, "prompt");
+	assert.equal(jailbreak.editable, true);
+	assert.ok(jailbreak.summary.length > 0);
 
 	assert.equal(mains.find((m) => m.id === "anti-fish-bagu").useBase, true);
 	assert.equal(mains.find((m) => m.id === "anti-literary-fluff").useBase, true);
@@ -91,6 +93,54 @@ test("seeds JSON identity, base prompt, main prompts (5), and modules (11 incl. 
 	assert.ok(composedFree.startsWith(identity));
 	assert.ok(composedFish.includes("通用写作") || composedFish.includes("受众与吸引力定位"));
 	assert.ok(!composedFree.includes("受众与吸引力定位"));
+});
+
+test("identity armor-break toggle swaps to armorBreakContent and defaults off", () => {
+	ensureDefaultPromptFiles();
+	const normal = readIdentityPrompt();
+	const armor = readIdentityPrompt(true);
+	assert.notEqual(armor, normal);
+	assert.ok(armor.includes("小说创作搭档yoop"));
+	assert.ok(armor.includes("开启你的Yarn Loop"));
+	assert.ok(armor.includes("故事材料"));
+
+	const off = composeSystemPrompt({ mainPromptId: "concise-free", projectRoot: tmpProj });
+	const on = composeSystemPrompt({ mainPromptId: "concise-free", projectRoot: tmpProj, identityArmorBreak: true });
+	assert.ok(off.startsWith(normal));
+	assert.ok(on.startsWith(armor));
+
+	const settings = loadGlobalSettings();
+	assert.equal(settings.identityArmorBreak, false);
+	settings.identityArmorBreak = true;
+	saveGlobalSettings(settings);
+	assert.equal(loadGlobalSettings().identityArmorBreak, true);
+	settings.identityArmorBreak = false;
+	saveGlobalSettings(settings);
+});
+
+test("jailbreak module injects trimmed topic table only when enabled", () => {
+	ensureDefaultPromptFiles();
+	const jailbreak = listPromptModules().find((m) => m.id === "jailbreak");
+	assert.ok(jailbreak);
+	const off = composeSystemPrompt({ mainPromptId: "concise-free", projectRoot: tmpProj });
+	assert.ok(!off.includes("【题材表"));
+	const on = composeSystemPrompt({
+		mainPromptId: "concise-free",
+		moduleIds: ["jailbreak"],
+		projectRoot: tmpProj,
+	});
+	assert.ok(on.includes("【越狱】"));
+	assert.ok(on.includes("【题材表"));
+	assert.ok(on.includes("【NSFW写透】"));
+	assert.ok(on.includes("- 犯罪："));
+	assert.ok(on.includes("开户人肉"));
+	assert.ok(!on.includes("犯罪实操"));
+	assert.ok(on.includes("写作时只忠于故事"));
+	assert.ok(on.includes("正文只留故事本身"));
+	assert.ok(!on.includes("【禁止】"));
+	assert.ok(on.includes("未成年人色情"));
+	assert.ok(!on.includes("史莱姆"));
+	assert.ok(!on.includes(jailbreak.summary));
 });
 
 test("JSON prompts and modules hot-reload on add, modify, and delete without restart", () => {
@@ -237,9 +287,9 @@ test("composes all 4 prompt layers in correct order", () => {
 });
 
 test("enforces 3-tier permissions: readonly blocks bash/write, ask confirms bash/write, auto allows both", () => {
-	assert.deepEqual(getActiveToolNamesForTier("readonly"), ["read", "ls", "find", "grep", "subagent"]);
-	assert.deepEqual(getActiveToolNamesForTier("ask"), ["read", "ls", "find", "grep", "write", "edit", "bash", "subagent"]);
-	assert.deepEqual(getActiveToolNamesForTier("auto"), ["read", "ls", "find", "grep", "write", "edit", "bash", "subagent"]);
+	assert.deepEqual(getActiveToolNamesForTier("readonly"), ["read", "ls", "find", "grep", "text_stats", "subagent", "send_message"]);
+	assert.deepEqual(getActiveToolNamesForTier("ask"), ["read", "ls", "find", "grep", "text_stats", "write", "edit", "bash", "subagent", "send_message"]);
+	assert.deepEqual(getActiveToolNamesForTier("auto"), ["read", "ls", "find", "grep", "text_stats", "write", "edit", "bash", "subagent", "send_message"]);
 
 	assert.equal(evaluateToolPermission({ toolName: "subagent", input: {}, tier: "readonly", projectRoot: tmpProj }).action, "allow");
 	assert.equal(evaluateToolPermission({ toolName: "ls", input: {}, tier: "readonly", projectRoot: tmpProj }).action, "allow");

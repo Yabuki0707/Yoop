@@ -4,6 +4,7 @@ import type {
 	PiTuiAltScreen,
 	PiTuiModule,
 } from "../agent/pi-bridge.js";
+import type { DiffPreviewResult } from "../core/diff.js";
 import { OptionList } from "./option-list.js";
 import { c, createSelectListTheme, overlayBg, selectedRowBg } from "./theme.js";
 
@@ -72,9 +73,21 @@ export interface DockedConfirmParams {
 	openDocked: (component: PiComponent) => { close: () => void };
 	title: string;
 	detailText: string;
+	diffPreview?: DiffPreviewResult | null | undefined;
 	allowLabel: string;
 	denyLabel: string;
 	footerHint: string;
+}
+
+function renderDiffLines(diff: DiffPreviewResult): string {
+	const header = c.subtle(`变更预览：+${diff.added} / -${diff.removed} 行`);
+	const body = diff.lines.map((line) => {
+		if (line.kind === "add") return c.ok(line.text);
+		if (line.kind === "del") return c.err(line.text);
+		if (line.kind === "meta") return c.subtle(line.text);
+		return c.muted(line.text);
+	});
+	return [header, ...body].join("\n");
 }
 
 export function runDockedConfirm(params: DockedConfirmParams): Promise<boolean> {
@@ -87,6 +100,7 @@ export function runDockedConfirm(params: DockedConfirmParams): Promise<boolean> 
 		visibleWidth: (s) => tuiLib.visibleWidth(s),
 		truncateToWidth: (s, w, ell) => tuiLib.truncateToWidth(s, w, ell),
 		matchesKey: (d, k) => tuiLib.matchesKey(d, k),
+		isKeyRepeat: tuiLib.isKeyRepeat,
 		keyHelpers: tuiLib.Key,
 		selectedRowBg,
 	});
@@ -95,6 +109,11 @@ export function runDockedConfirm(params: DockedConfirmParams): Promise<boolean> 
 	const detail = params.detailText.trim();
 	if (detail) {
 		body.addChild(new tuiLib.Text(c.text(detail), 0, 0));
+	}
+	if (params.diffPreview && params.diffPreview.lines.length > 0) {
+		body.addChild(new tuiLib.Text(renderDiffLines(params.diffPreview), 0, 0));
+	}
+	if (detail || (params.diffPreview && params.diffPreview.lines.length > 0)) {
 		body.addChild(new tuiLib.Spacer(1));
 	}
 	body.addChild(list);

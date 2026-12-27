@@ -10,6 +10,7 @@ import type {
 	PiTuiAltScreen,
 	PiTuiModule,
 } from "../agent/pi-bridge.js";
+import type { DiffPreviewResult } from "../core/diff.js";
 import { LANGUAGES } from "../core/i18n.js";
 import { getYoopPaths } from "../core/paths.js";
 import type { LanguageCode } from "../core/types.js";
@@ -153,6 +154,7 @@ export class OverlayManager {
 					visibleWidth: (s) => tuiLib.visibleWidth(s),
 					truncateToWidth: (s, w, ell) => tuiLib.truncateToWidth(s, w, ell),
 					matchesKey: (d, k) => tuiLib.matchesKey(d, k),
+					isKeyRepeat: tuiLib.isKeyRepeat,
 					keyHelpers: tuiLib.Key,
 					selectedRowBg,
 				});
@@ -323,7 +325,7 @@ export class OverlayManager {
 		};
 	}
 
-	confirmDialog(title: string, detailText: string): Promise<boolean> {
+	confirmDialog(title: string, detailText: string, diffPreview?: DiffPreviewResult | null): Promise<boolean> {
 		return this.enqueueModal(() =>
 			runDockedConfirm({
 				tuiLib: this.deps.tuiLib,
@@ -331,6 +333,7 @@ export class OverlayManager {
 				openDocked: (comp) => this.openDocked(comp),
 				title,
 				detailText,
+				diffPreview,
 				allowLabel: this.deps.t("allow"),
 				denyLabel: this.deps.t("deny"),
 				footerHint: this.deps.t("hintConfirm"),

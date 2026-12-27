@@ -12,6 +12,7 @@ import type {
 } from "../../core/ask-schema.js";
 import type { LanguageCode } from "../../core/types.js";
 import { makeDockedCard } from "../docked-prompt.js";
+import { createNavKeyDeduper } from "../key-dedup.js";
 import type { OverlayManager } from "../overlays.js";
 import { FormComponent } from "./form.js";
 import { askT } from "./i18n.js";
@@ -100,8 +101,14 @@ function mountAskOverlay<T>(
 				overlayHandle = overlays.openDocked(card);
 				tui.setFocus(null);
 				tui.requestRender();
+				const isDupNav = createNavKeyDeduper({
+					matchesKey: (d, k) => tuiLib.matchesKey(d, k),
+					keyHelpers: tuiLib.Key,
+					isKeyRepeat: tuiLib.isKeyRepeat,
+				});
 				removeListener = tui.addInputListener((data) => {
 					if (tuiLib.isKeyRelease?.(data)) return { consume: true };
+					if (isDupNav(data)) return { consume: true };
 					if (tuiLib.matchesKey(data, tuiLib.Key.ctrl("c"))) return { consume: true };
 					widget.handleInput(data);
 					tui.requestRender();

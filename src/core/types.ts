@@ -107,6 +107,7 @@ export interface GlobalSettings {
 	defaultThinkingLevel: ThinkingLevel;
 	thinkingDisplay: ThinkingDisplayMode;
 	autoCleanThinking: boolean;
+	identityArmorBreak: boolean;
 	externalEditor: string;
 }
 
@@ -133,6 +134,7 @@ export interface YoopPaths {
 	agentDir: string;
 	promptsDir: string;
 	identityPromptFile: string;
+	subagentIdentityPromptFile: string;
 	craftBasePromptFile: string;
 	mainPromptsDir: string;
 	modulesDir: string;
@@ -141,6 +143,52 @@ export interface YoopPaths {
 	settingsFile: string;
 	recentFile: string;
 	sessionsDir: string;
+	sessionIndexFile: string;
+	activeSessionsDir: string;
+	mailboxDir: string;
+	hooksFile: string;
+}
+
+export interface SessionIndexEntry {
+	sessionId: string;
+	sessionFile?: string | undefined;
+	projectRoot?: string | undefined;
+	createdAt: string;
+}
+
+export interface ActiveSessionEntry {
+	sessionId: string;
+	pid: number;
+	projectRoot: string;
+	projectName: string;
+	sessionFile?: string | undefined;
+	busy: boolean;
+	startedAt: number;
+	updatedAt: number;
+}
+
+export type SessionOnlineStatus =
+	| "online_idle"
+	| "online_busy"
+	| "offline_known"
+	| "offline_unknown";
+
+export interface MailboxMessage {
+	id: string;
+	fromSessionId: string;
+	toSessionId: string;
+	text: string;
+	createdAt: number;
+}
+
+export interface SendMessageReceipt {
+	ok: boolean;
+	delivered: boolean;
+	messageId: string;
+	fromSessionId: string;
+	toSessionId: string;
+	targetStatus: SessionOnlineStatus;
+	note: string;
 }
 
 export type SkillSource = "project" | "global" | "shared";
@@ -217,6 +265,7 @@ export interface PromptState {
 	moduleOptions: ModuleOptions;
 	defaultCotLanguage: LanguageCode;
 	themeText: string;
+	identityArmorBreak?: boolean | undefined;
 	disabledSkills?: string[] | undefined;
 }
 

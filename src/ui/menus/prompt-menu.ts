@@ -11,6 +11,7 @@ import {
 	resolveEffectiveBanWords,
 	saveRawCraftBasePrompt,
 	saveRawIdentityPrompt,
+	saveRawSubagentIdentityPrompt,
 	saveTastePrompt,
 } from "../../core/prompts.js";
 import { openModuleDetail, toggleModuleId } from "./module-detail-menu.js";
@@ -28,6 +29,7 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 		const baseScope = baseUsers.length > 0 ? baseUsers.join(" / ") : ctx.t("empty");
 		const action = await ctx.overlays.selectMenu(ctx.t("prompt"), [
 			{ value: "identity", label: ctx.t("identityPrompt"), description: ctx.t("globalTag") },
+			{ value: "subagent_identity", label: ctx.t("subagentIdentityPrompt"), description: ctx.t("globalTag") },
 			{ value: "base", label: ctx.t("basePrompt"), description: baseScope },
 			{ value: "main", label: `${ctx.t("mainPreset")}：${mainLabel}` },
 			{ value: "modules", label: `${ctx.t("modules")}：${ps.moduleIds.length}` },
@@ -37,18 +39,29 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 		]);
 		if (!action) return;
 
-		if (action === "identity" || action === "base") {
+		if (action === "identity" || action === "subagent_identity" || action === "base") {
 			ensureDefaultPromptFiles();
-			const isId = action === "identity";
-			const filePath = isId ? getYoopPaths().identityPromptFile : getYoopPaths().craftBasePromptFile;
+			const filePath =
+				action === "identity"
+					? getYoopPaths().identityPromptFile
+					: action === "subagent_identity"
+						? getYoopPaths().subagentIdentityPromptFile
+						: getYoopPaths().craftBasePromptFile;
+			const titleKey =
+				action === "identity"
+					? "identityPrompt"
+					: action === "subagent_identity"
+						? "subagentIdentityPrompt"
+						: "basePrompt";
 			const cur = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : "";
 			await ctx.overlays.editPromptFileInteractive(
-				ctx.t(isId ? "identityPrompt" : "basePrompt"),
+				ctx.t(titleKey),
 				filePath,
 				cur,
 				(next) => {
 					try {
-						if (isId) saveRawIdentityPrompt(next);
+						if (action === "identity") saveRawIdentityPrompt(next);
+						else if (action === "subagent_identity") saveRawSubagentIdentityPrompt(next);
 						else saveRawCraftBasePrompt(next);
 						return true;
 					} catch (err) {

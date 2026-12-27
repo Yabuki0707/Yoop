@@ -28,8 +28,21 @@ export interface PiSessionProjection {
 	model?: { provider: string; modelId: string } | null | undefined;
 }
 
+export interface PiSessionHeader {
+	type?: string | undefined;
+	version?: number | undefined;
+	id?: string | undefined;
+	timestamp?: string | undefined;
+	cwd?: string | undefined;
+	parentSession?: string | undefined;
+}
+
 export interface PiSessionManager {
-	getBranch(): PiSessionEntry[];
+	getBranch(fromId?: string): PiSessionEntry[];
+	getLeafId?(): string | null;
+	getSessionId?(): string;
+	getSessionFile?(): string | undefined;
+	getHeader?(): PiSessionHeader | null;
 	appendContextEdit(targetId: string, replacement: { content: string | PiContentPart[] } | null): string;
 	appendCustomEntry(customType: string, data?: unknown): string;
 	buildSessionProjection(): PiSessionProjection;
@@ -163,6 +176,7 @@ export interface PiSessionEvent {
 	errorMessage?: string | undefined;
 	success?: boolean | undefined;
 	finalError?: string | undefined;
+	reason?: string | undefined;
 	willRetry?: boolean | undefined;
 	aborted?: boolean | undefined;
 }

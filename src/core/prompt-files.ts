@@ -82,6 +82,33 @@ export function seedJsonDir(srcDir: string, dstDir: string): void {
 	}
 }
 
+export function saveRawPromptJsonFile(filePath: string, fallbackId: string, rawJsonText: string): void {
+	const parsed = JSON.parse(rawJsonText) as unknown;
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+		throw new Error("提示词 JSON 必须是对象");
+	}
+	const obj = parsed as Record<string, unknown>;
+	const clean: Record<string, unknown> = {
+		...obj,
+		id: typeof obj.id === "string" && obj.id ? obj.id : fallbackId,
+	};
+	ensureDir(path.dirname(filePath));
+	const tmp = `${filePath}.${process.pid}.tmp`;
+	fs.writeFileSync(tmp, `${JSON.stringify(clean, null, 2)}\n`, "utf8");
+	fs.renameSync(tmp, filePath);
+	clearJsonCache(filePath);
+}
+
+export function readIdentityJsonContent(filePath: string, armorBreak = false): string {
+	const data = readJsonHot(filePath);
+	if (!data) return "";
+	if (armorBreak) {
+		const armor = asString(data.armorBreakContent).trim();
+		if (armor) return armor;
+	}
+	return asString(data.content).trim();
+}
+
 export function asString(v: unknown, fallback = ""): string {
 	return typeof v === "string" ? v : fallback;
 }

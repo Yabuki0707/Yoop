@@ -69,6 +69,7 @@ test("seeds built-in web-search skill into YOOP_HOME, scans shared read-only, an
 	assert.equal(fs.existsSync(path.join(tmpShared, "yoop")), false);
 	assert.equal(fs.existsSync(path.join(tmpHome, "skills", "web-search", "SKILL.md")), true);
 	assert.equal(fs.existsSync(path.join(tmpHome, "skills", "web-search", "scripts", "search.mjs")), true);
+	assert.equal(fs.existsSync(path.join(tmpHome, "skills", "web-search", "references", "query-options.md")), true);
 	assert.equal(fs.existsSync(path.join(tmpHome, "skills", "yoop")), false);
 
 	const skills = listSkills(tmpProj);
@@ -237,6 +238,12 @@ test("web-search script prioritizes Tavily, falls back to DeepSeek Search API, a
 	const resTavily = await searchMod.runSearch({
 		query: "唐代长安坊市制度",
 		count: 3,
+		depth: "advanced",
+		timeRange: "month",
+		includeDomains: ["zh.wikipedia.org"],
+		excludeDomains: ["spam.example"],
+		chunksPerSource: 2,
+		minScore: 0.5,
 		env: { TAVILY_API_KEY: "tvly-test", DEEPSEEK_API_KEY: "ds-test" },
 		fetchImpl: mockFetch,
 	});
@@ -244,7 +251,37 @@ test("web-search script prioritizes Tavily, falls back to DeepSeek Search API, a
 	assert.equal(resTavily.provider, "tavily");
 	assert.equal(calledUrl, "https://api.tavily.com/search");
 	assert.equal(calledBody.max_results, 3);
+	assert.equal(calledBody.search_depth, "advanced");
+	assert.equal(calledBody.time_range, "month");
+	assert.deepEqual(calledBody.include_domains, ["zh.wikipedia.org"]);
+	assert.deepEqual(calledBody.exclude_domains, ["spam.example"]);
+	assert.equal(calledBody.chunks_per_source, 2);
 	assert.ok(resTavily.formatted.includes("T1"));
+
+	// 2b. Tavily Extract two-step pipeline
+	const resExtract = await searchMod.runSearch({
+		query: "宵禁时间",
+		extractUrls: ["https://example.com/1"],
+		chunksPerSource: 3,
+		env: { TAVILY_API_KEY: "tvly-test" },
+		fetchImpl: async (url, init) => {
+			calledUrl = String(url);
+			calledBody = JSON.parse(String(init?.body ?? "{}"));
+			return {
+				ok: true,
+				status: 200,
+				async json() {
+					return { results: [{ url: "https://example.com/1", raw_content: "唐代长安实行坊市分离与宵禁。" }] };
+				},
+			};
+		},
+	});
+	assert.equal(resExtract.ok, true);
+	assert.equal(resExtract.provider, "tavily-extract");
+	assert.equal(calledUrl, "https://api.tavily.com/extract");
+	assert.deepEqual(calledBody.urls, ["https://example.com/1"]);
+	assert.equal(calledBody.chunks_per_source, 3);
+	assert.ok(resExtract.formatted.includes("坊市分离"));
 
 	// 3. Only DEEPSEEK_API_KEY -> calls official DeepSeek Search endpoint and includes inferiority notice
 	const resDeepSeek = await searchMod.runSearch({

@@ -20,7 +20,9 @@ import {
 	asTieredWords,
 	clearJsonCache,
 	loadJsonDirHot,
+	readIdentityJsonContent,
 	readJsonHot,
+	saveRawPromptJsonFile,
 	seedJsonDir,
 } from "./prompt-files.js";
 import type {
@@ -37,6 +39,7 @@ import type {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SEED_IDENTITY_FILE = path.resolve(__dirname, "..", "..", "data", "identity.json");
+const SEED_SUBAGENT_IDENTITY_FILE = path.resolve(__dirname, "..", "..", "data", "subagent-identity.json");
 const SEED_CRAFT_BASE_FILE = path.resolve(__dirname, "..", "..", "data", "craft-base.json");
 const SEED_MAIN_DIR = path.resolve(__dirname, "..", "..", "data", "main");
 const SEED_MODULES_DIR = path.resolve(__dirname, "..", "..", "data", "modules");
@@ -62,6 +65,9 @@ export function ensureDefaultPromptFiles(): void {
 	if (fs.existsSync(SEED_IDENTITY_FILE) && !fs.existsSync(paths.identityPromptFile)) {
 		fs.copyFileSync(SEED_IDENTITY_FILE, paths.identityPromptFile);
 	}
+	if (fs.existsSync(SEED_SUBAGENT_IDENTITY_FILE) && !fs.existsSync(paths.subagentIdentityPromptFile)) {
+		fs.copyFileSync(SEED_SUBAGENT_IDENTITY_FILE, paths.subagentIdentityPromptFile);
+	}
 	if (fs.existsSync(SEED_CRAFT_BASE_FILE) && !fs.existsSync(paths.craftBasePromptFile)) {
 		fs.copyFileSync(SEED_CRAFT_BASE_FILE, paths.craftBasePromptFile);
 	}
@@ -72,32 +78,24 @@ export function ensureDefaultPromptFiles(): void {
 	}
 }
 
-function saveRawPromptJsonFile(filePath: string, fallbackId: string, rawJsonText: string): void {
-	const parsed = JSON.parse(rawJsonText) as unknown;
-	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-		throw new Error("提示词 JSON 必须是对象");
-	}
-	const obj = parsed as Record<string, unknown>;
-	const clean: Record<string, unknown> = {
-		...obj,
-		id: typeof obj.id === "string" && obj.id ? obj.id : fallbackId,
-	};
-	ensureDir(path.dirname(filePath));
-	const tmp = `${filePath}.${process.pid}.tmp`;
-	fs.writeFileSync(tmp, `${JSON.stringify(clean, null, 2)}\n`, "utf8");
-	fs.renameSync(tmp, filePath);
-	clearJsonCache(filePath);
-}
-
-export function readIdentityPrompt(): string {
+export function readIdentityPrompt(armorBreak = false): string {
 	ensureDefaultPromptFiles();
-	const data = readJsonHot(getYoopPaths().identityPromptFile);
-	return data ? asString(data.content).trim() : "";
+	return readIdentityJsonContent(getYoopPaths().identityPromptFile, armorBreak);
 }
 
 export function saveRawIdentityPrompt(rawJsonText: string): void {
 	ensureDefaultPromptFiles();
 	saveRawPromptJsonFile(getYoopPaths().identityPromptFile, "identity", rawJsonText);
+}
+
+export function readSubagentIdentityPrompt(armorBreak = false): string {
+	ensureDefaultPromptFiles();
+	return readIdentityJsonContent(getYoopPaths().subagentIdentityPromptFile, armorBreak);
+}
+
+export function saveRawSubagentIdentityPrompt(rawJsonText: string): void {
+	ensureDefaultPromptFiles();
+	saveRawPromptJsonFile(getYoopPaths().subagentIdentityPromptFile, "subagent-identity", rawJsonText);
 }
 
 export function readCraftBasePrompt(): string {
@@ -281,6 +279,8 @@ export interface ComposeSystemPromptParams {
 	defaultCotLanguage?: LanguageCode | undefined;
 	themeText?: string | undefined;
 	projectRoot?: string | undefined;
+	identityArmorBreak?: boolean | undefined;
+	isSubagent?: boolean | undefined;
 	disabledSkills?: readonly string[] | undefined;
 }
 
@@ -291,12 +291,16 @@ export function composeSystemPrompt({
 	defaultCotLanguage = "zh-CN",
 	themeText = "",
 	projectRoot = "",
+	identityArmorBreak = false,
+	isSubagent = false,
 	disabledSkills = [],
 }: ComposeSystemPromptParams): string {
 	ensureDefaultPromptFiles();
 	const parts: string[] = [];
 
-	const identityText = readIdentityPrompt();
+	const identityText = isSubagent
+		? readSubagentIdentityPrompt(identityArmorBreak)
+		: readIdentityPrompt(identityArmorBreak);
 	if (identityText) parts.push(identityText);
 
 	const main = listMainPrompts().find((p) => p.id === mainPromptId);

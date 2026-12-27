@@ -8,6 +8,7 @@ import { c, footerBg } from "./theme.js";
 
 export interface StatusBarState {
 	project: LoadedProject | null;
+	sessionId?: string | undefined;
 	permissionTier: PermissionTier;
 	promptState: PromptState;
 	model: ModelRef | undefined;
@@ -51,6 +52,7 @@ export function createStatusBarComponent(
 			const leftParts = s.project
 				? [
 						`${c.brand("◈")} ${c.bold(projName)}`,
+						...(s.sessionId ? [c.subtle(s.sessionId)] : []),
 						permColor(`[${s.permLabel(permMeta.id)}]`),
 						c.muted(`${mainLabel}${s.promptState.moduleIds.length > 0 ? ` · +${s.promptState.moduleIds.length}` : ""}`),
 					]

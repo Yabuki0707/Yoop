@@ -5,6 +5,7 @@ import type {
 	PiTuiAltScreen,
 	PiTuiModule,
 } from "../agent/pi-bridge.js";
+import { formatCompactionFailure } from "../core/compaction.js";
 import { c, createMarkdownTheme, toolErrorBg } from "./theme.js";
 import type { ThinkingBlockController } from "./thinking-block.js";
 import type { ToolCardController } from "./tool-cards.js";
@@ -143,7 +144,9 @@ export class SessionStreamController {
 			return;
 		}
 		if (event.type === "compaction_end" && event.errorMessage) {
-			this.onNotice?.(`上下文压缩失败：${event.errorMessage}`, "warn");
+			if (event.reason === "manual") return;
+			const formatted = formatCompactionFailure(event.errorMessage);
+			this.onNotice?.(formatted.message, formatted.level);
 			return;
 		}
 		if (event.type === "tool_execution_start") {

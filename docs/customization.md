@@ -80,7 +80,7 @@
 
 ### 全局设置 `~/.yoop/settings.json`
 
-常用字段：`uiLanguage`（17 语言代码）、`defaultCotLanguage`、`defaultMainPrompt`、`defaultModules`、`defaultPermission`（`readonly` / `ask` / `auto`）、`defaultProvider`、`defaultModel`、`subagentProvider`、`subagentModel`、`fallbackProvider`、`fallbackModel`、`disabledSkills`、`defaultThinkingLevel`、`externalEditor`。
+常用字段：`uiLanguage`（17 语言代码）、`defaultCotLanguage`、`defaultMainPrompt`、`defaultModules`、`defaultPermission`（`readonly` / `ask` / `auto`）、`defaultProvider`、`defaultModel`、`subagentProvider`、`subagentModel`、`fallbackProvider`、`fallbackModel`、`disabledSkills`、`defaultThinkingLevel`、`externalEditor`、`identityArmorBreak`（身份定义破甲：开启时身份定义改用 `identity.json` 的 `armorBreakContent`）。
 
 ### 厂商配置 `~/.yoop/agent/providers.json`
 

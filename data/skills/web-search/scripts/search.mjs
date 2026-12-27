@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const TAVILY_ENDPOINT = "https://api.tavily.com/search";
+const TAVILY_EXTRACT_ENDPOINT = "https://api.tavily.com/extract";
 const DEEPSEEK_SEARCH_ENDPOINT = "https://api.deepseek.com/v1/tools/search";
 const DEEPSEEK_DOCS_URL = "https://api-docs.deepseek.com/zh-cn/guides/search/";
 
@@ -29,6 +30,13 @@ export function buildMissingKeyMessage(requestedProvider = "auto") {
 	].join("\n");
 }
 
+function splitCsv(raw) {
+	return String(raw || "")
+		.split(",")
+		.map((s) => s.trim())
+		.filter(Boolean);
+}
+
 export function parseArgs(argv) {
 	const opts = {
 		query: "",
@@ -36,6 +44,14 @@ export function parseArgs(argv) {
 		count: 5,
 		depth: "basic",
 		topic: "general",
+		timeRange: "",
+		startDate: "",
+		endDate: "",
+		includeDomains: [],
+		excludeDomains: [],
+		chunksPerSource: 0,
+		minScore: 0,
+		extractUrls: [],
 		needContent: false,
 		oriQuestion: "",
 		json: false,
@@ -60,6 +76,24 @@ export function parseArgs(argv) {
 			opts.depth = String(argv[++i]).toLowerCase();
 		} else if (arg === "--topic" && argv[i + 1]) {
 			opts.topic = String(argv[++i]).toLowerCase();
+		} else if ((arg === "--time-range" || arg === "--time") && argv[i + 1]) {
+			opts.timeRange = String(argv[++i]).toLowerCase();
+		} else if (arg === "--from" && argv[i + 1]) {
+			opts.startDate = String(argv[++i]).trim();
+		} else if (arg === "--to" && argv[i + 1]) {
+			opts.endDate = String(argv[++i]).trim();
+		} else if (arg === "--include-domains" && argv[i + 1]) {
+			opts.includeDomains = splitCsv(argv[++i]);
+		} else if (arg === "--exclude-domains" && argv[i + 1]) {
+			opts.excludeDomains = splitCsv(argv[++i]);
+		} else if (arg === "--chunks-per-source" && argv[i + 1]) {
+			const n = Number.parseInt(argv[++i], 10);
+			if (Number.isFinite(n)) opts.chunksPerSource = Math.min(5, Math.max(1, n));
+		} else if (arg === "--min-score" && argv[i + 1]) {
+			const n = Number.parseFloat(argv[++i]);
+			if (Number.isFinite(n)) opts.minScore = Math.min(1, Math.max(0, n));
+		} else if (arg === "--extract" && argv[i + 1]) {
+			opts.extractUrls = splitCsv(argv[++i]);
 		} else if (arg === "--ori-question" && argv[i + 1]) {
 			opts.oriQuestion = String(argv[++i]);
 		} else if (!arg.startsWith("-")) {
@@ -70,27 +104,77 @@ export function parseArgs(argv) {
 	return opts;
 }
 
-export async function searchTavily({ query, count, depth, topic, needContent, apiKey, fetchImpl = fetch }) {
+export async function searchTavily({
+	query,
+	count,
+	depth,
+	topic,
+	timeRange = "",
+	startDate = "",
+	endDate = "",
+	includeDomains = [],
+	excludeDomains = [],
+	chunksPerSource = 0,
+	needContent,
+	apiKey,
+	fetchImpl = fetch,
+}) {
+	const resolvedDepth = depth === "advanced" ? "advanced" : "basic";
+	const body = {
+		api_key: apiKey,
+		query,
+		max_results: Math.min(20, Math.max(1, count)),
+		search_depth: resolvedDepth,
+		topic: topic === "news" || topic === "finance" ? topic : "general",
+		include_answer: true,
+		include_raw_content: Boolean(needContent),
+	};
+	if (timeRange && ["day", "week", "month", "year"].includes(timeRange)) body.time_range = timeRange;
+	if (startDate) body.start_date = startDate;
+	if (endDate) body.end_date = endDate;
+	if (includeDomains.length > 0) body.include_domains = includeDomains;
+	if (excludeDomains.length > 0) body.exclude_domains = excludeDomains;
+	if (resolvedDepth === "advanced" && chunksPerSource >= 1 && chunksPerSource <= 5) {
+		body.chunks_per_source = chunksPerSource;
+	}
+
 	const res = await fetchImpl(TAVILY_ENDPOINT, {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
 			Authorization: `Bearer ${apiKey}`,
 		},
-		body: JSON.stringify({
-			api_key: apiKey,
-			query,
-			max_results: Math.min(20, Math.max(1, count)),
-			search_depth: depth === "advanced" ? "advanced" : "basic",
-			topic: topic === "news" ? "news" : "general",
-			include_answer: true,
-			include_raw_content: Boolean(needContent),
-		}),
+		body: JSON.stringify(body),
 	});
 	const data = await res.json().catch(() => ({}));
 	if (!res.ok) {
 		const msg = data?.detail?.error || data?.error || data?.message || `HTTP ${res.status}`;
 		throw new Error(`Tavily 搜索失败（HTTP ${res.status}）：${msg}`);
+	}
+	return data;
+}
+
+export async function extractTavily({ urls, query = "", chunksPerSource = 0, depth = "basic", apiKey, fetchImpl = fetch }) {
+	const body = {
+		api_key: apiKey,
+		urls: urls.slice(0, 20),
+		extract_depth: depth === "advanced" ? "advanced" : "basic",
+	};
+	if (query && query.trim()) body.query = query.trim();
+	if (chunksPerSource >= 1 && chunksPerSource <= 5) body.chunks_per_source = chunksPerSource;
+
+	const res = await fetchImpl(TAVILY_EXTRACT_ENDPOINT, {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			Authorization: `Bearer ${apiKey}`,
+		},
+		body: JSON.stringify(body),
+	});
+	const data = await res.json().catch(() => ({}));
+	if (!res.ok) {
+		const msg = data?.detail?.error || data?.error || data?.message || `HTTP ${res.status}`;
+		throw new Error(`Tavily 正文提取失败（HTTP ${res.status}）：${msg}`);
 	}
 	return data;
 }
@@ -122,12 +206,16 @@ export async function searchDeepSeek({ query, count, needContent, oriQuestion, a
 	return data;
 }
 
-export function formatTavilyResults(query, data, needContent) {
+export function formatTavilyResults(query, data, needContent, minScore = 0) {
 	const lines = [`# 搜索结果（Tavily）`, `查询：${query}`, ""];
 	if (data?.answer) {
 		lines.push(`## 概要`, String(data.answer).trim(), "");
 	}
-	const results = Array.isArray(data?.results) ? data.results : [];
+	const rawResults = Array.isArray(data?.results) ? data.results : [];
+	const results = minScore > 0 ? rawResults.filter((r) => typeof r.score !== "number" || r.score >= minScore) : rawResults;
+	if (minScore > 0 && results.length < rawResults.length) {
+		lines.push(`（已按 --min-score ${minScore} 过滤 ${rawResults.length - results.length} 条低相关结果）`, "");
+	}
 	if (results.length === 0) {
 		lines.push("（无匹配结果）");
 		return lines.join("\n");
@@ -143,6 +231,26 @@ export function formatTavilyResults(query, data, needContent) {
 		}
 		lines.push("");
 	});
+	return lines.join("\n").trim();
+}
+
+export function formatTavilyExtractResults(data) {
+	const lines = ["# 网页正文提取（Tavily Extract）", ""];
+	const results = Array.isArray(data?.results) ? data.results : [];
+	const failed = Array.isArray(data?.failed_results) ? data.failed_results : [];
+	if (results.length === 0) {
+		lines.push("（未能提取任何正文）");
+	} else {
+		results.forEach((r, idx) => {
+			lines.push(`## ${idx + 1}. ${r.url || "（未知链接）"}`);
+			const content = String(r.raw_content || r.content || "").trim();
+			lines.push(content ? content.slice(0, 6000) : "（空正文）", "");
+		});
+	}
+	if (failed.length > 0) {
+		lines.push("## 提取失败");
+		for (const f of failed) lines.push(`- ${f.url || "未知"}：${f.error || "提取失败"}`);
+	}
 	return lines.join("\n").trim();
 }
 
@@ -172,23 +280,41 @@ export function formatDeepSeekResults(query, data, needContent) {
 }
 
 export async function runSearch({
-	query,
+	query = "",
 	provider = "auto",
 	count = 5,
 	depth = "basic",
 	topic = "general",
+	timeRange = "",
+	startDate = "",
+	endDate = "",
+	includeDomains = [],
+	excludeDomains = [],
+	chunksPerSource = 0,
+	minScore = 0,
+	extractUrls = [],
 	needContent = false,
 	oriQuestion = "",
 	env = process.env,
 	fetchImpl = fetch,
 }) {
-	const q = String(query || "").trim();
-	if (!q) {
-		return { ok: false, exitCode: 1, message: "缺少搜索关键词。用法：node search.mjs \"关键词\" [--provider auto|tavily|deepseek] [--count 5] [--content]" };
-	}
-
 	const tavilyKey = String(env.TAVILY_API_KEY || "").trim();
 	const deepseekKey = String(env.DEEPSEEK_API_KEY || "").trim();
+
+	if (Array.isArray(extractUrls) && extractUrls.length > 0) {
+		if (!tavilyKey) return { ok: false, exitCode: 2, message: buildMissingKeyMessage("tavily") };
+		try {
+			const data = await extractTavily({ urls: extractUrls, query, chunksPerSource, depth, apiKey: tavilyKey, fetchImpl });
+			return { ok: true, exitCode: 0, provider: "tavily-extract", data, formatted: formatTavilyExtractResults(data) };
+		} catch (err) {
+			return { ok: false, exitCode: 1, provider: "tavily-extract", message: err instanceof Error ? err.message : String(err) };
+		}
+	}
+
+	const q = String(query || "").trim();
+	if (!q) {
+		return { ok: false, exitCode: 1, message: '缺少搜索关键词。用法：node search.mjs "关键词" [--provider auto|tavily|deepseek] [--count 5]' };
+	}
 
 	let chosen = "";
 	if (provider === "tavily") {
@@ -205,8 +331,11 @@ export async function runSearch({
 
 	try {
 		if (chosen === "tavily") {
-			const data = await searchTavily({ query: q, count, depth, topic, needContent, apiKey: tavilyKey, fetchImpl });
-			return { ok: true, exitCode: 0, provider: "tavily", data, formatted: formatTavilyResults(q, data, needContent) };
+			const data = await searchTavily({
+				query: q, count, depth, topic, timeRange, startDate, endDate,
+				includeDomains, excludeDomains, chunksPerSource, needContent, apiKey: tavilyKey, fetchImpl,
+			});
+			return { ok: true, exitCode: 0, provider: "tavily", data, formatted: formatTavilyResults(q, data, needContent, minScore) };
 		}
 		const data = await searchDeepSeek({ query: q, count, needContent, oriQuestion, apiKey: deepseekKey, fetchImpl });
 		return { ok: true, exitCode: 0, provider: "deepseek", data, formatted: formatDeepSeekResults(q, data, needContent) };
@@ -225,13 +354,20 @@ if (isDirectRun) {
 			[
 				'用法：node search.mjs "<查询词>" [选项]',
 				"选项：",
-				"  --provider auto|tavily|deepseek  搜索引擎（默认 auto：优先 Tavily，保底 DeepSeek）",
-				"  --count, -n <1-50>               返回条数（默认 5）",
-				"  --content                        附带网页正文",
-				"  --depth basic|advanced           Tavily 搜索深度（默认 basic）",
-				"  --topic general|news             Tavily 主题（默认 general）",
-				"  --ori-question <文本>            DeepSeek 原始问题上下文",
-				"  --json                           输出原始 JSON",
+				"  --provider auto|tavily|deepseek    搜索引擎（默认 auto：优先 Tavily，保底 DeepSeek）",
+				"  --count, -n <1-50>                 返回条数（默认 5）",
+				"  --depth basic|advanced             Tavily 搜索/提取深度（默认 basic）",
+				"  --topic general|news|finance       Tavily 主题（默认 general）",
+				"  --time-range day|week|month|year   Tavily 时间窗口",
+				"  --from / --to YYYY-MM-DD           Tavily 精确起止日期",
+				"  --include-domains a.com,b.com      Tavily 域名白名单",
+				"  --exclude-domains c.com,d.com      Tavily 域名黑名单",
+				"  --chunks-per-source <1-5>          Tavily 每源相关分段数（advanced/extract）",
+				"  --min-score <0-1>                  Tavily 过滤低分噪声（推荐 0.5）",
+				"  --extract url1,url2                Tavily Extract 两步法精读指定链接",
+				"  --content                          在搜索结果中直接附带原文",
+				"  --ori-question <文本>              DeepSeek 原始问题上下文",
+				"  --json                             输出原始 JSON",
 			].join("\n"),
 		);
 		process.exit(0);
