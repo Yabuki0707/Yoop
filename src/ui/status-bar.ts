@@ -1,8 +1,8 @@
 import path from "node:path";
 import type { PiComponent, PiTuiModule } from "../agent/pi-bridge.js";
 import { formatContextUsage, type ContextUsageLike } from "../core/compaction.js";
+import type { TranslateFn } from "../core/i18n.js";
 import { getPermissionMeta } from "../core/permissions.js";
-import { listMainPrompts } from "../core/prompts.js";
 import type { LoadedProject, ModelRef, PermissionTier, PromptState } from "../core/types.js";
 import { c, footerBg } from "./theme.js";
 
@@ -11,12 +11,13 @@ export interface StatusBarState {
 	sessionId?: string | undefined;
 	permissionTier: PermissionTier;
 	promptState: PromptState;
+	mainPromptLabel: string;
 	model: ModelRef | undefined;
 	thinkingLevel: string;
 	contextUsage?: ContextUsageLike | undefined;
 	statusText: string;
 	isBusy: boolean;
-	t: (key: string) => string;
+	t: TranslateFn;
 	permLabel: (tier: PermissionTier) => string;
 }
 
@@ -33,8 +34,7 @@ export function createStatusBarComponent(
 			const projName = s.project ? s.project.config.name || path.basename(s.project.root) : s.t("unbound");
 			const permMeta = getPermissionMeta(s.permissionTier);
 			const permColor = permMeta.id === "readonly" ? c.accent : permMeta.id === "ask" ? c.warn : c.ok;
-			const mainLabel =
-				listMainPrompts().find((m) => m.id === s.promptState.mainPromptId)?.label ?? s.promptState.mainPromptId;
+			const mainLabel = s.mainPromptLabel;
 
 			const modelLabel = s.model ? s.model.id : s.t("noModel");
 			const rightParts: string[] = [];

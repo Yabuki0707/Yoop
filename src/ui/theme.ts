@@ -85,7 +85,7 @@ function renderLogoRow(top: string, bottom: string, colorized: boolean): string 
 }
 
 export function buildYoopLogo(
-	tagline = "开启你的Yarn Loop",
+	tagline: string,
 	colorized = !process.env.NO_COLOR,
 ): string[] {
 	const lines: string[] = [];
@@ -102,9 +102,6 @@ export function buildYoopLogo(
 	}
 	return lines;
 }
-
-export const YOOP_LOGO = buildYoopLogo("开启你的Yarn Loop");
-export const YOOP_MINI_LOGO = `${c.brandBold("◈ Yoop")} ${c.subtle("· YarnLoop")}`;
 
 export const userMessageBg = makeBg("\x1b[48;2;36;42;75m");
 export const agentPromptBg = makeBg("\x1b[48;2;28;46;56m");
@@ -162,9 +159,16 @@ export function makeDivider(ch = "─", colorFn: (s: string) => string = c.borde
 
 export function shortPath(p: string | null | undefined): string {
 	if (!p) return "";
-	const home = process.env.USERPROFILE || process.env.HOME || "";
-	if (home && p.toLowerCase().startsWith(home.toLowerCase())) {
-		return `~${p.slice(home.length)}`;
+	const rawHome = process.env.USERPROFILE || process.env.HOME || "";
+	const home = rawHome.length > 1 ? rawHome.replace(/[\\/]+$/, "") : rawHome;
+	if (!home) return p;
+	const fold = (s: string): string => (process.platform === "win32" ? s.toLowerCase() : s);
+	const foldedHome = fold(home);
+	const foldedPath = fold(p);
+	if (foldedPath === foldedHome) return "~";
+	if (foldedPath.startsWith(foldedHome)) {
+		const sep = p[home.length];
+		if (sep === "/" || sep === "\\") return `~${p.slice(home.length)}`;
 	}
 	return p;
 }

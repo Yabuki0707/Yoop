@@ -14,7 +14,7 @@
 | 个人喜好提示词 | `~/.yoop/prompts/taste.md` | 全局常驻 |
 | 主题提示词 | `<项目>/.yoop/theme.md` | 单项目 |
 | 项目配置 | `<项目>/.yoop/config.json` | 单项目 |
-| 全局 / 项目 Hooks | `~/.yoop/hooks.json` / `<项目>/.yoop/hooks.json` | 全局 / 单项目 |
+| 全局 / 项目 Hooks | `~/.yoop/hooks.json` / `<项目>/.yoop/hooks.json` | 全局 / 单项目（项目 hooks 需显式信任后加载） |
 | 预置 Hook 脚本 | `~/.yoop/hook-scripts/*.mjs` | 全局（支持自由编辑） |
 | 厂商与 API 配置 | `~/.yoop/agent/providers.json` | 全局（勿写 `~/.pi/agent/`） |
 | 全局 Skills | `~/.yoop/skills/` | 全局（含默认初始技能释放副本） |
@@ -64,7 +64,6 @@
 {
   "name": "书名",
   "createdAt": "2026-12-27T00:00:00.000Z",
-  "permission": "ask",
   "mainPrompt": "anti-fish-bagu",
   "modules": ["zh-punctuation", "hard-ban-words"],
   "moduleOptions": {
@@ -80,7 +79,7 @@
 }
 ```
 
-`onWriteAction` 取值：`"none"` / `"warn"` / `"reject"`。
+`onWriteAction` 取值：`"none"` / `"warn"` / `"reject"`。权限档位只认 `~/.yoop/settings.json` 的 `defaultPermission` 与启动参数/`/mode`，项目 `config.json` 中的 `permission` 不会被读取。
 
 ### 全局设置 `~/.yoop/settings.json`
 
@@ -101,7 +100,7 @@ JSON 数组，每项符合 `ConfiguredProvider`：
 
 - 发现优先级（同名覆盖）：`<项目>/.yoop/skills/` > `~/.yoop/skills/` > `~/.agents/skills/`（共享目录只读）。
 - 权限边界：`read` 允许读取上述 3 个技能目录（包括 `readonly` 档）；`write`/`edit` 依然严格锁定在项目目录内。
-- **默认初始技能**：仓库 `data/skills/` 下存放随包分发的默认初始技能（`web-search` 联网考据、`novel-structure-audit` 轻量结构检验）。启动时 `ensureDefaultSkills()` 仅在 `~/.yoop/skills/` **缺失对应文件时**复制，不覆盖用户已有修改，也不写入 `~/.agents/skills/`。
+- **默认初始技能**：仓库 `data/skills/` 下存放随包分发的 5 个默认初始技能：`book-deconstruction`（拆书分析）、`novel-structure-audit`（轻量结构检验）、`oil-write`（采访式写作）、`web-search`（联网考据）、`yoop-best-practices`（工作流最佳实践）。启动时 `ensureDefaultSkills()` 按 seed 状态同步到 `~/.yoop/skills/`：缺失则释放，未被用户改过的文件随版本更新，改过的文件保留并提示；不写入 `~/.agents/skills/`。
 - `SKILL.md` 必须包含 YAML frontmatter（至少含 `name` 与 `description`）；若某个技能不想自动注入系统提示词，可设置 `disable-model-invocation: true`。
 
 ## 4. Hooks 生命周期钩子（`/hooks`）

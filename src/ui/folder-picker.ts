@@ -14,7 +14,7 @@ export type ExecFileSyncLike = (
 ) => string;
 
 export interface PickDirectoryOptions {
-	title?: string | undefined;
+	title: string;
 	platform?: NodeJS.Platform | undefined;
 	execFileSyncImpl?: ExecFileSyncLike | undefined;
 }
@@ -98,8 +98,8 @@ try {
 `.trim();
 };
 
-export function pickDirectoryNative(options: PickDirectoryOptions = {}): PickDirectoryResult {
-	const title = options.title ?? "选择文件夹";
+export function pickDirectoryNative(options: PickDirectoryOptions): PickDirectoryResult {
+	const title = options.title;
 	const platform = options.platform ?? process.platform;
 	const exec = options.execFileSyncImpl ?? ((file, args, opts) => execFileSync(file, args, opts));
 

@@ -1,6 +1,7 @@
 import type { PiModelRuntime, PiTuiModule } from "../../agent/pi-bridge.js";
 import type { YoopSessionHandle } from "../../agent/session.js";
 import type { SubagentManager } from "../../agent/subagents.js";
+import type { I18nKey, TranslateVars } from "../../core/i18n.js";
 import type {
 	GlobalSettings,
 	LanguageCode,
@@ -25,7 +26,7 @@ export interface MenuContext {
 	getAvailableModels(): ModelRef[];
 	setAvailableModels(models: ModelRef[]): void;
 	getLang(): LanguageCode;
-	t(key: string): string;
+	t(key: I18nKey, vars?: TranslateVars): string;
 	permLabel(tier: PermissionTier): string;
 	getEffectivePromptState(): PromptState;
 	getEffectivePermissionState(): PermissionState;

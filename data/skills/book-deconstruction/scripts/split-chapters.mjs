@@ -139,19 +139,22 @@ const anomalies = [];
 if (encodingWarning) anomalies.push(encodingWarning);
 
 const seenNums = new Map();
+let prevVolume = "";
 let prevNum = null;
 for (const ch of chapters) {
 	if (ch.chapterNumber !== null) {
-		const key = `${ch.volume || ""}#${ch.chapterNumber}`;
+		const volume = ch.volume || "";
+		const key = `${volume}#${ch.chapterNumber}`;
 		if (seenNums.has(key)) {
 			anomalies.push(`疑似重复章号：第 ${ch.chapterNumber} 章（${ch.title}，行 ${ch.startLine}）`);
 		} else {
 			seenNums.set(key, ch.startLine);
 		}
-		if (prevNum !== null && ch.chapterNumber > prevNum + 1) {
+		if (prevNum !== null && volume === prevVolume && ch.chapterNumber > prevNum + 1) {
 			anomalies.push(`疑似缺章：从第 ${prevNum} 章跳到第 ${ch.chapterNumber} 章（行 ${ch.startLine}）`);
 		}
 		prevNum = ch.chapterNumber;
+		prevVolume = volume;
 	}
 	if (ch.charCount < 200) {
 		anomalies.push(`过短章节（${ch.charCount} 字）：${ch.title}（行 ${ch.startLine}）`);

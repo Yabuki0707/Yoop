@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${YOOP_VERSION:-v1.0.4}"
+VERSION="${YOOP_VERSION:-v1.1.0}"
 REPO="${YOOP_REPO:-Yabuki0707/Yoop}"
+PI_VERSION="1.5.0"
+PI_MIN_VERSION="1.5.0"
+PI_MAX_VERSION_EXCLUSIVE="1.6.0"
 INSTALL_ROOT="${HOME}/.local/share/yoop"
 BIN_DIR="${HOME}/.local/bin"
 
@@ -59,23 +62,90 @@ if [ "$MAJOR" -lt 22 ] || { [ "$MAJOR" -eq 22 ] && [ "$MINOR" -lt 19 ]; }; then
 fi
 echo "✓ Node.js v${NODE_VER}"
 
-# 2. Ensure Pi engine
-NPM_PREFIX="$(npm prefix -g)"
-if [ ! -f "${NPM_PREFIX}/lib/node_modules/@earendil-works/pi-coding-agent/dist/index.js" ] && \
-   [ ! -f "${NPM_PREFIX}/node_modules/@earendil-works/pi-coding-agent/dist/index.js" ]; then
-  echo "▸ $(msg "正在全局安装 @earendil-works/pi-coding-agent..." "Installing @earendil-works/pi-coding-agent globally...")"
-  npm install -g @earendil-works/pi-coding-agent
-fi
-echo "✓ $(msg "Pi 引擎就绪" "Pi engine ready")"
+# 2. Ensure Pi engine (pinned + version-checked)
+pi_package_version() {
+  node -e '
+    const fs = require("node:fs");
+    try {
+      const v = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).version;
+      if (typeof v === "string" && v.trim()) process.stdout.write(v.trim());
+    } catch {}
+  ' "$1"
+}
 
-# 3. Download & extract release archive
+pi_version_supported() {
+  node -e '
+    const parse = (s) => s.replace(/^v/, "").split(".").map(Number);
+    const [v, min, max] = process.argv.slice(1);
+    const [a, b, c] = parse(v);
+    const [d, e, f] = parse(min);
+    const [g, h, i] = parse(max);
+    const geMin = a > d || (a === d && (b > e || (b === e && c >= f)));
+    const ltMax = a < g || (a === g && (b < h || (b === h && c < i)));
+    process.exit(geMin && ltMax ? 0 : 1);
+  ' "$1" "$PI_MIN_VERSION" "$PI_MAX_VERSION_EXCLUSIVE"
+}
+
+find_pi_dir() {
+  local prefix="$1" dir
+  for dir in "${prefix}/lib/node_modules/@earendil-works/pi-coding-agent" "${prefix}/node_modules/@earendil-works/pi-coding-agent"; do
+    if [ -f "${dir}/dist/index.js" ]; then
+      printf '%s' "$dir"
+      return 0
+    fi
+  done
+  return 1
+}
+
+NPM_PREFIX="$(npm prefix -g)"
+PI_DIR="$(find_pi_dir "$NPM_PREFIX" || true)"
+PI_VER=""
+if [ -n "$PI_DIR" ]; then
+  PI_VER="$(pi_package_version "${PI_DIR}/package.json" || true)"
+fi
+if [ -z "$PI_VER" ] || ! pi_version_supported "$PI_VER"; then
+  echo "▸ $(msg "正在全局安装 @earendil-works/pi-coding-agent@${PI_VERSION}..." "Installing @earendil-works/pi-coding-agent@${PI_VERSION} globally...")"
+  npm install -g "@earendil-works/pi-coding-agent@${PI_VERSION}"
+  PI_DIR="$(find_pi_dir "$NPM_PREFIX" || true)"
+  PI_VER=""
+  if [ -n "$PI_DIR" ]; then
+    PI_VER="$(pi_package_version "${PI_DIR}/package.json" || true)"
+  fi
+  if [ -z "$PI_VER" ] || ! pi_version_supported "$PI_VER"; then
+    echo "✕ $(msg "Pi 引擎版本不满足受支持区间 >=${PI_MIN_VERSION} <${PI_MAX_VERSION_EXCLUSIVE}（当前：${PI_VER:-未安装}）。" "Pi engine version does not satisfy the supported range >=${PI_MIN_VERSION} <${PI_MAX_VERSION_EXCLUSIVE} (found: ${PI_VER:-missing}).")" >&2
+    exit 1
+  fi
+fi
+echo "✓ $(msg "Pi 引擎就绪 (v${PI_VER})" "Pi engine ready (v${PI_VER})")"
+
+# 3. Download & verify & extract release archive
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 ARCHIVE="yoop-${VERSION}.tar.gz"
 URL="https://github.com/${REPO}/releases/download/${VERSION}/${ARCHIVE}"
+CHECKSUMS_URL="https://github.com/${REPO}/releases/download/${VERSION}/SHA256SUMS"
 
 echo "▸ $(msg "正在下载 ${ARCHIVE}..." "Downloading ${ARCHIVE}...")"
 curl -fsSL "$URL" -o "${TMP_DIR}/${ARCHIVE}"
+curl -fsSL "$CHECKSUMS_URL" -o "${TMP_DIR}/SHA256SUMS"
+EXPECTED_SHA="$(awk -v file="$ARCHIVE" '$2 == file || $2 == ("*" file) { print tolower($1); exit }' "${TMP_DIR}/SHA256SUMS")"
+if [ -z "$EXPECTED_SHA" ]; then
+  echo "✕ $(msg "校验文件中缺少 ${ARCHIVE} 的 SHA-256 条目。" "SHA-256 entry for ${ARCHIVE} is missing from SHA256SUMS.")" >&2
+  exit 1
+fi
+if command -v sha256sum >/dev/null 2>&1; then
+  ACTUAL_SHA="$(sha256sum "${TMP_DIR}/${ARCHIVE}" | awk '{ print tolower($1) }')"
+elif command -v shasum >/dev/null 2>&1; then
+  ACTUAL_SHA="$(shasum -a 256 "${TMP_DIR}/${ARCHIVE}" | awk '{ print tolower($1) }')"
+else
+  echo "✕ $(msg "未找到 sha256sum 或 shasum，无法校验下载文件。" "Neither sha256sum nor shasum is available to verify the download.")" >&2
+  exit 1
+fi
+if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+  echo "✕ $(msg "SHA-256 校验失败：下载的 ${ARCHIVE} 与发布校验和不一致。" "SHA-256 mismatch: downloaded ${ARCHIVE} does not match the published checksum.")" >&2
+  exit 1
+fi
+echo "✓ $(msg "SHA-256 校验通过" "SHA-256 verified")"
 mkdir -p "${TMP_DIR}/extracted"
 tar -xzf "${TMP_DIR}/${ARCHIVE}" -C "${TMP_DIR}/extracted"
 

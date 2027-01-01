@@ -1,9 +1,8 @@
-import fs from "node:fs";
 import path from "node:path";
 import { loadPi, type PiAgentSession, type PiCustomTool, type PiModelRuntime } from "./pi-bridge.js";
 import { ASK_TOOL_NAMES, type AskUiHandler } from "../core/ask-schema.js";
-import { ensureDir, getPiFallbackAgentDir, getYoopPaths, readJsonSafe } from "../core/paths.js";
-import { composeSystemPrompt } from "../core/prompts.js";
+import { ensureDir, ensurePrivateAgentDir, getYoopPaths } from "../core/paths.js";
+import { composeSystemPromptForState } from "../core/prompts.js";
 import { getActiveToolNamesForTier } from "../core/permissions.js";
 import { loadConfiguredProviders } from "../core/providers.js";
 import { CheckpointStore } from "../core/checkpoints.js";
@@ -26,30 +25,20 @@ import type { GlobalSettings, LoadedProject, ModelRef, PermissionState, PromptSt
 export interface AuthAndModelsPaths {
 	authPath: string;
 	modelsPath: string;
-	usingPiFallback: boolean;
-	piSettingsPath: string;
 }
 
 export function resolveAuthAndModelsPaths(): AuthAndModelsPaths {
+	ensurePrivateAgentDir();
 	const yoopPaths = getYoopPaths();
-	const piDir = getPiFallbackAgentDir();
-	ensureDir(yoopPaths.agentDir);
-
-	const yoopAuth = path.join(yoopPaths.agentDir, "auth.json");
-	const yoopModels = path.join(yoopPaths.agentDir, "models.json");
-	const piAuth = path.join(piDir, "auth.json");
-	const piModels = path.join(piDir, "models.json");
-
 	return {
-		authPath: fs.existsSync(yoopAuth) ? yoopAuth : piAuth,
-		modelsPath: fs.existsSync(yoopModels) ? yoopModels : piModels,
-		usingPiFallback: !fs.existsSync(yoopModels) && fs.existsSync(piModels),
-		piSettingsPath: path.join(piDir, "settings.json"),
+		authPath: path.join(yoopPaths.agentDir, "auth.json"),
+		modelsPath: path.join(yoopPaths.agentDir, "models.json"),
 	};
 }
 
 export interface YoopModelRuntimeResult extends AuthAndModelsPaths {
 	modelRuntime: PiModelRuntime;
+	warnings: string[];
 }
 
 export async function createYoopModelRuntime(): Promise<YoopModelRuntimeResult> {
@@ -59,14 +48,17 @@ export async function createYoopModelRuntime(): Promise<YoopModelRuntimeResult> 
 		authPath: paths.authPath,
 		modelsPath: paths.modelsPath,
 	});
-	await applyConfiguredProvidersToRuntime(modelRuntime, loadConfiguredProviders());
-	return { modelRuntime, ...paths };
+	const warnings: string[] = [];
+	await applyConfiguredProvidersToRuntime(
+		modelRuntime,
+		loadConfiguredProviders((message) => warnings.push(message)),
+	);
+	return { modelRuntime, ...paths, warnings };
 }
 
 export function pickInitialModel(
 	availableModels: readonly ModelRef[] | null | undefined,
 	globalSettings: GlobalSettings,
-	piSettingsPath: string | null,
 ): ModelRef | undefined {
 	if (!availableModels || availableModels.length === 0) return undefined;
 
@@ -81,12 +73,6 @@ export function pickInitialModel(
 
 	const fromYoop = match(globalSettings.defaultProvider, globalSettings.defaultModel);
 	if (fromYoop) return fromYoop;
-
-	if (piSettingsPath) {
-		const piSettings = readJsonSafe<{ defaultProvider?: string; defaultModel?: string }>(piSettingsPath, {});
-		const fromPi = match(piSettings.defaultProvider, piSettings.defaultModel);
-		if (fromPi) return fromPi;
-	}
 
 	return availableModels[0];
 }
@@ -136,16 +122,7 @@ export async function createYoopSession(options: CreateYoopSessionOptions): Prom
 
 	const buildCurrentPrompt = (): string => {
 		const ps = options.getPromptState();
-		const base = composeSystemPrompt({
-			mainPromptId: ps.mainPromptId,
-			moduleIds: ps.moduleIds,
-			moduleOptions: ps.moduleOptions,
-			defaultCotLanguage: ps.defaultCotLanguage,
-			themeText: ps.themeText,
-			projectRoot: options.project.root,
-			identityArmorBreak: ps.identityArmorBreak,
-			disabledSkills: ps.disabledSkills,
-		});
+		const base = composeSystemPromptForState(ps, { projectRoot: options.project.root });
 		return yoopSessionId
 			? `${base}\n\n---\n\n当前会话号：${yoopSessionId}（如需与其他会话协作，可用 send_message 工具发送到对方会话号）`
 			: base;

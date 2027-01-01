@@ -24,7 +24,7 @@
 
 <br/>
 
-[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
+[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CI%20VERIFY)](https://github.com/Yabuki0707/Yoop/actions)
 [![License](https://img.shields.io/badge/%E0%A4%B2%E0%A4%BE%E0%A4%87%E0%A4%B8%E0%A5%87%E0%A4%82%E0%A4%B8-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](../../LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -39,7 +39,7 @@
 [![🧱 छह-परत प्रॉम्प्ट](https://img.shields.io/badge/%F0%9F%A7%B1_%E0%A4%9B%E0%A4%B9--%E0%A4%AA%E0%A4%B0%E0%A4%A4_%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A5%89%E0%A4%AE%E0%A5%8D%E0%A4%AA%E0%A5%8D%E0%A4%9F-18181B?style=for-the-badge)](#1-छह-परत-लेगो-जैसा-हॉट-रीलोडेबल-प्रॉम्प्ट-prompt)
 [![🧠 मातृभाषा विचार-श्रृंखला](https://img.shields.io/badge/%F0%9F%A7%A0_%E0%A4%AE%E0%A4%BE%E0%A4%A4%E0%A5%83%E0%A4%AD%E0%A4%BE%E0%A4%B7%E0%A4%BE_CoT-18181B?style=for-the-badge)](#2-मातृभाषा-विचार-श्रृंखला--think-clean-मातृभाषा-की-शुद्धता-की-रक्षा)
 [![🪝 Hooks](https://img.shields.io/badge/%F0%9F%AA%9D_Hooks_%E0%A4%B9%E0%A5%81%E0%A4%95%E0%A5%8D%E0%A4%B8-18181B?style=for-the-badge)](#3-निश्चित-जीवनचक्र-हुक्स-hooks)
-[![📦 Release v1.0.4](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.0.4-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
+[![📦 Release v1.1.0](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.0-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
 
 <br/>
 
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### कमांड लाइन पसंद नहीं? सीधे Release ZIP डाउनलोड करें
 
-[**Releases v1.0.4**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4) से `yoop-v1.0.4.zip` डाउनलोड करें, अनज़िप करें और अंदर मौजूद **`双击安装-Windows.cmd`** (Windows डबल-क्लिक इंस्टॉलर) पर डबल-क्लिक करके इंस्टॉल पूरा करें।
+[**Releases v1.1.0**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0) से `yoop-v1.1.0.zip` डाउनलोड करें, अनज़िप करें और अंदर मौजूद **`双击安装-Windows.cmd`** (Windows डबल-क्लिक इंस्टॉलर) पर डबल-क्लिक करके इंस्टॉल पूरा करें।
 
 ### डेवलपर्स / सोर्स कोड से इंस्टॉल
 
@@ -186,7 +186,7 @@ Yoop इसमें दोहरा सुरक्षा कवच देत�
 ## 📋 विस्तृत सूची (खोलने के लिए क्लिक करें)
 
 <details>
-<summary><b>⌨️ सभी स्लैश कमांड की त्वरित सूची (19 मुख्य कमांड)</b></summary>
+<summary><b>⌨️ सभी स्लैश कमांड की त्वरित सूची (20 मुख्य कमांड)</b></summary>
 
 | कमांड | विवरण |
 |---|---|

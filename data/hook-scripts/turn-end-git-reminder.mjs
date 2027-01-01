@@ -49,6 +49,26 @@ function sumNumstat(output) {
 	return total;
 }
 
+function isYoopMetadata(rel) {
+	const norm = rel.replace(/\\/g, "/");
+	return norm === ".yoop" || norm.startsWith(".yoop/");
+}
+
+function parsePorcelainZ(output) {
+	const records = output.split("\0").filter(Boolean);
+	const entries = [];
+	for (let i = 0; i < records.length; i++) {
+		const rec = records[i];
+		if (rec.length < 4) continue;
+		const status = rec.slice(0, 2);
+		const rel = rec.slice(3);
+		if (/[RC]/.test(status)) i++;
+		if (isYoopMetadata(rel)) continue;
+		entries.push({ status, rel });
+	}
+	return entries;
+}
+
 const { minFiles, minLines } = parseArgs(process.argv.slice(2));
 const payload = readPayload();
 const cwd = path.resolve(String(payload.projectRoot || process.cwd()));
@@ -62,38 +82,28 @@ try {
 
 let statusOut = "";
 try {
-	statusOut = git(cwd, ["status", "--porcelain", "-uall"]);
+	statusOut = git(cwd, ["-c", "core.quotepath=false", "status", "--porcelain", "-z", "-uall"]);
 } catch {
 	process.exit(0);
 }
 
-const entries = statusOut
-	.split(/\r?\n/)
-	.map((l) => l.trimEnd())
-	.filter((l) => {
-		if (l.length < 4) return false;
-		const rel = l.slice(3).trim().replace(/^"|"$/g, "").replace(/\\/g, "/");
-		if (rel === ".yoop/project.json" || rel === ".yoop/hooks.json") return false;
-		return true;
-	});
-
+const entries = parsePorcelainZ(statusOut);
 if (entries.length === 0) process.exit(0);
 
 let changedLines = 0;
 try {
-	changedLines += sumNumstat(git(cwd, ["diff", "--numstat"]));
-	changedLines += sumNumstat(git(cwd, ["diff", "--cached", "--numstat"]));
+	changedLines += sumNumstat(git(cwd, ["-c", "core.quotepath=false", "diff", "--numstat", "--", ".", ":(exclude).yoop"]));
+	changedLines += sumNumstat(git(cwd, ["-c", "core.quotepath=false", "diff", "--cached", "--numstat", "--", ".", ":(exclude).yoop"]));
 } catch {
 	// ignore diff errors (e.g. unborn HEAD)
 }
 
-for (const line of entries) {
-	if (!line.startsWith("?? ")) continue;
-	const rel = line.slice(3).trim().replace(/^"|"$/g, "");
-	const full = path.join(cwd, rel);
+for (const entry of entries) {
+	if (!entry.status.startsWith("??")) continue;
+	const full = path.join(cwd, entry.rel);
 	try {
 		const st = fs.statSync(full);
-		if (st.isFile() && st.size <= 1024 * 1024 && /\.(md|txt|json)$/i.test(rel)) {
+		if (st.isFile() && st.size <= 1024 * 1024 && /\.(md|txt|json)$/i.test(entry.rel)) {
 			const text = fs.readFileSync(full, "utf8");
 			changedLines += text.split(/\r?\n/).length;
 		}

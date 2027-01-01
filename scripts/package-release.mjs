@@ -3,6 +3,13 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+	buildPowerShellCompressInvocation,
+	buildTarOwnerArgs,
+	CHECKSUMS_FILENAME,
+	collectReleaseItems,
+	writeChecksumFile,
+} from "./release-utils.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
@@ -14,21 +21,6 @@ const stageDir = path.join(stageRoot, bundleName);
 
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(stageDir, { recursive: true });
-
-const COPY_ITEMS = [
-	"bin",
-	"dist",
-	"data",
-	"docs",
-	"external-skill",
-	"package.json",
-	"LICENSE",
-	"README.md",
-	"CHANGELOG.md",
-	"AGENTS.md",
-	"install.ps1",
-	"install.sh",
-];
 
 function copyRecursive(src, dst) {
 	const stat = fs.statSync(src);
@@ -42,11 +34,10 @@ function copyRecursive(src, dst) {
 	}
 }
 
-for (const item of COPY_ITEMS) {
+for (const item of collectReleaseItems(pkg)) {
 	const src = path.join(ROOT, item);
-	if (fs.existsSync(src)) {
-		copyRecursive(src, path.join(stageDir, item));
-	}
+	if (!fs.existsSync(src)) throw new Error(`发布清单缺少文件：${item}`);
+	copyRecursive(src, path.join(stageDir, item));
 }
 
 const winDoubleClick = [
@@ -63,20 +54,23 @@ const zipPath = path.join(outDir, `${bundleName}.zip`);
 const tgzPath = path.join(outDir, `${bundleName}.tar.gz`);
 
 if (process.platform === "win32") {
-	execFileSync(
-		"powershell.exe",
-		[
-			"-NoProfile",
-			"-Command",
-			`Compress-Archive -Path '${stageDir}' -DestinationPath '${zipPath}' -Force`,
-		],
-		{ stdio: "inherit" },
-	);
+	const ps = buildPowerShellCompressInvocation(stageDir, zipPath);
+	execFileSync("powershell.exe", ["-NoProfile", "-Command", ps.command], {
+		stdio: "inherit",
+		env: { ...process.env, ...ps.env },
+	});
 } else {
 	execFileSync("zip", ["-rq", zipPath, bundleName], { cwd: stageRoot, stdio: "inherit" });
 }
 
-execFileSync("tar", ["-czf", tgzPath, "-C", stageRoot, bundleName], { stdio: "inherit" });
+const tarVersion = execFileSync("tar", ["--version"], { encoding: "utf8" });
+execFileSync("tar", [...buildTarOwnerArgs(tarVersion), "-czf", `../${bundleName}.tar.gz`, bundleName], {
+	cwd: stageRoot,
+	stdio: "inherit",
+});
 fs.rmSync(stageRoot, { recursive: true, force: true });
 
-console.log(`Release artifacts created:\n  - ${zipPath}\n  - ${tgzPath}`);
+const checksumsPath = path.join(outDir, CHECKSUMS_FILENAME);
+writeChecksumFile([tgzPath, zipPath], checksumsPath);
+
+console.log(`Release artifacts created:\n  - ${zipPath}\n  - ${tgzPath}\n  - ${checksumsPath}`);

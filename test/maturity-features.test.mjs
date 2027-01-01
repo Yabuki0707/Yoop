@@ -14,6 +14,7 @@ const { analyzeTextStats, buildParagraphFrequencyBins, countFanqieWords, formatT
 const { buildLineDiffPreview, previewMutationDiff } = await import("../dist/core/diff.js");
 const { CheckpointStore } = await import("../dist/core/checkpoints.js");
 const { getProjectHooksFile, runHooksForEvent } = await import("../dist/core/hooks.js");
+const { trustProjectHooks } = await import("../dist/core/project-trust.js");
 const { FileFingerprintStore } = await import("../dist/core/fingerprint.js");
 const { createTextStatsToolDefinition } = await import("../dist/agent/text-stats-tool.js");
 const { evaluateToolCallGuard, evaluateToolResultGuard } = await import("../dist/agent/tool-guard.js");
@@ -67,6 +68,12 @@ test("paragraph stats computes min, max, mean, variance, and bounded frequency b
 	assert.ok(extreme.bins.length <= 10);
 	assert.equal(extreme.bins.reduce((a, b) => a + b.count, 0), 6);
 
+	// large paragraph counts must not blow the argument stack
+	const huge = Array.from({ length: 130_000 }, (_, i) => (i % 1000) + 1);
+	const hugeBins = buildParagraphFrequencyBins(huge);
+	assert.equal(hugeBins.bins.reduce((a, b) => a + b.count, 0), 130_000);
+	assert.ok(hugeBins.bins.length <= 10);
+
 	const formatted = formatTextStatsReport(report, "ch01.md");
 	assert.match(formatted, /番茄口径总字数/);
 	assert.match(formatted, /方差/);
@@ -100,7 +107,9 @@ test("line diff preview and CheckpointStore undo restore disk state cleanly", as
 	const target = path.join(TMP_PROJ, "draft.md");
 	fs.writeFileSync(target, "第一行\n旧的第二行\n第三行\n", "utf8");
 
-	const diff = previewMutationDiff("edit", target, { oldText: "旧的第二行", newText: "新的第二行\n新增行" });
+	const diff = previewMutationDiff("edit", target, {
+		edits: [{ oldText: "旧的第二行", newText: "新的第二行\n新增行" }],
+	});
 	assert.ok(diff);
 	assert.equal(diff.removed, 1);
 	assert.equal(diff.added, 2);
@@ -117,7 +126,10 @@ test("line diff preview and CheckpointStore undo restore disk state cleanly", as
 
 	let seenDiff = null;
 	const blocked = await evaluateToolCallGuard(
-		{ toolName: "edit", input: { path: "draft.md", oldText: "旧的第二行", newText: "改后第二行" } },
+		{
+			toolName: "edit",
+			input: { path: "draft.md", edits: [{ oldText: "旧的第二行", newText: "改后第二行" }] },
+		},
 		{
 			projectRoot: TMP_PROJ,
 			buildSystemPrompt: () => "",
@@ -143,9 +155,11 @@ test("line diff preview and CheckpointStore undo restore disk state cleanly", as
 
 	// Simulate actual write + new file creation + undo
 	fs.writeFileSync(target, "第一行\n改后第二行\n第三行\n", "utf8");
+	cpStore.markAfterMutation(target);
 	const brandNew = path.join(TMP_PROJ, "brand-new.md");
 	cpStore.capture(brandNew, "write", "write brand-new.md");
 	fs.writeFileSync(brandNew, "新建内容", "utf8");
+	cpStore.markAfterMutation(brandNew);
 
 	const undo1 = cpStore.undoLatest();
 	assert.equal(undo1.ok, true);
@@ -182,6 +196,7 @@ test("hooks run pre_tool_use blocking, post_write feedback, and skip in readonly
 		),
 		"utf8",
 	);
+	trustProjectHooks(hookProj);
 
 	// readonly skips hooks
 	const roRes = runHooksForEvent(
@@ -274,6 +289,7 @@ test("nav key deduper drops ConPTY dual-emission duplicates (<24ms) while preser
 		5,
 		createSelectListTheme(),
 		{ dedupWindowMs: 24, nowFn: () => listClock },
+		"noMatch",
 	);
 	list.handleInput("\x1b[B");
 	listClock += 5;
@@ -287,9 +303,12 @@ test("nav key deduper drops ConPTY dual-emission duplicates (<24ms) while preser
 test("headless CLI helpers and /undo command registration work cleanly", () => {
 	assert.ok(SLASH_COMMANDS.includes("undo"));
 	assert.equal(parsePermissionTierArg("AUTO"), "auto");
-	assert.equal(parsePermissionTierArg("invalid"), null);
+	assert.equal(parsePermissionTierArg(null), null);
+	assert.throws(() => parsePermissionTierArg("invalid"), /readonly \| ask \| auto/);
+	assert.throws(() => parsePermissionTierArg(""), /无效/);
 	assert.equal(parseThinkingLevelArg("xhigh"), "xhigh");
-	assert.equal(parseThinkingLevelArg("bad"), null);
+	assert.equal(parseThinkingLevelArg(undefined), null);
+	assert.throws(() => parseThinkingLevelArg("bad"), /off \| minimal \| low \| medium \| high \| xhigh/);
 	const models = [
 		{ provider: "deepseek", id: "deepseek-chat" },
 		{ provider: "openai", id: "gpt-5" },

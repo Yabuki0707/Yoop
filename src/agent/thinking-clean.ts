@@ -44,13 +44,6 @@ export type RunThinkingCleanResult =
 			reason: string;
 	  };
 
-export function countUncleanedThinkingTurns(session: PiAgentSession | null | undefined): number {
-	const sm = session?.sessionManager;
-	if (!sm) return 0;
-	const branch = sm.getBranch() as unknown as SessionBranchEntryLike[];
-	return findUncleanedThinkingTurns(branch).length;
-}
-
 async function summarizeSingleEntry(
 	modelRuntime: PiModelRuntime,
 	model: NonNullable<PiAgentSession["model"]>,
@@ -220,7 +213,8 @@ export async function runThinkingClean(params: RunThinkingCleanParams): Promise<
 	});
 
 	const projection = sm.buildSessionProjection();
-	params.session.agent?.replaceMessages?.(projection.messages);
+	const agent = params.session.agent;
+	if (agent?.state) agent.state.messages = projection.messages;
 
 	return {
 		ok: true,

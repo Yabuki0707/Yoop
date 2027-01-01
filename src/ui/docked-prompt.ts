@@ -5,6 +5,7 @@ import type {
 	PiTuiModule,
 } from "../agent/pi-bridge.js";
 import type { DiffPreviewResult } from "../core/diff.js";
+import type { TranslateFn } from "../core/i18n.js";
 import { OptionList } from "./option-list.js";
 import { c, createSelectListTheme, overlayBg, selectedRowBg } from "./theme.js";
 
@@ -77,10 +78,11 @@ export interface DockedConfirmParams {
 	allowLabel: string;
 	denyLabel: string;
 	footerHint: string;
+	t: TranslateFn;
 }
 
-function renderDiffLines(diff: DiffPreviewResult): string {
-	const header = c.subtle(`变更预览：+${diff.added} / -${diff.removed} 行`);
+function renderDiffLines(diff: DiffPreviewResult, t: TranslateFn): string {
+	const header = c.subtle(t("diffPreviewHeader", { added: diff.added, removed: diff.removed }));
 	const body = diff.lines.map((line) => {
 		if (line.kind === "add") return c.ok(line.text);
 		if (line.kind === "del") return c.err(line.text);
@@ -103,7 +105,7 @@ export function runDockedConfirm(params: DockedConfirmParams): Promise<boolean> 
 		isKeyRepeat: tuiLib.isKeyRepeat,
 		keyHelpers: tuiLib.Key,
 		selectedRowBg,
-	});
+	}, params.t("noMatch"));
 
 	const body = new tuiLib.Container();
 	const detail = params.detailText.trim();
@@ -111,7 +113,7 @@ export function runDockedConfirm(params: DockedConfirmParams): Promise<boolean> 
 		body.addChild(new tuiLib.Text(c.text(detail), 0, 0));
 	}
 	if (params.diffPreview && params.diffPreview.lines.length > 0) {
-		body.addChild(new tuiLib.Text(renderDiffLines(params.diffPreview), 0, 0));
+		body.addChild(new tuiLib.Text(renderDiffLines(params.diffPreview, params.t), 0, 0));
 	}
 	if (detail || (params.diffPreview && params.diffPreview.lines.length > 0)) {
 		body.addChild(new tuiLib.Spacer(1));

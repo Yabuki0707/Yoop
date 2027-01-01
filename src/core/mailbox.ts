@@ -223,50 +223,90 @@ export function deliverMailboxMessage(params: {
 	}
 }
 
-export function peekMailboxCount(sessionId: string): number {
-	const dir = mailboxDirFor(sessionId);
-	if (!fs.existsSync(dir)) return 0;
+const CLAIMED_SUFFIX_RE = /^(.*\.json)\.reading\.(\d+)$/;
+
+function recoverClaimedFile(dir: string, name: string): string | null {
+	const match = CLAIMED_SUFFIX_RE.exec(name);
+	if (!match) return null;
+	const pid = Number(match[2]);
+	if (pid !== process.pid && isProcessAlive(pid)) return null;
+	const claimed = path.join(dir, name);
+	const original = path.join(dir, match[1]!);
 	try {
-		return fs.readdirSync(dir).filter((n) => n.endsWith(".json")).length;
+		fs.renameSync(claimed, original);
+		return original;
 	} catch {
-		return 0;
+		return null;
 	}
 }
 
-export function drainMailbox(sessionId: string): MailboxMessage[] {
+function readMailboxMessage(filePath: string): MailboxMessage | null {
+	const msg = readJsonSafe<MailboxMessage | null>(filePath, null);
+	if (!msg || typeof msg.id !== "string" || typeof msg.text !== "string" || typeof msg.fromSessionId !== "string") {
+		return null;
+	}
+	return msg;
+}
+
+export function listMailboxMessages(sessionId: string): MailboxMessage[] {
 	const dir = mailboxDirFor(sessionId);
 	if (!fs.existsSync(dir)) return [];
-	let files: string[] = [];
+	let names: string[] = [];
 	try {
-		files = fs
-			.readdirSync(dir)
-			.filter((n) => n.endsWith(".json"))
-			.sort();
+		names = fs.readdirSync(dir).sort();
 	} catch {
 		return [];
 	}
-
 	const out: MailboxMessage[] = [];
-	for (const name of files) {
-		const full = path.join(dir, name);
-		const claimed = `${full}.reading.${process.pid}`;
-		try {
-			fs.renameSync(full, claimed);
-		} catch {
-			continue;
+	for (const name of names) {
+		let file = path.join(dir, name);
+		if (!name.endsWith(".json")) {
+			const recovered = recoverClaimedFile(dir, name);
+			if (!recovered) continue;
+			file = recovered;
 		}
-		try {
-			const msg = readJsonSafe<MailboxMessage | null>(claimed, null);
-			if (msg && typeof msg.text === "string" && typeof msg.fromSessionId === "string") {
-				out.push(msg);
-			}
-		} finally {
-			try {
-				fs.unlinkSync(claimed);
-			} catch {
-				// ignore
-			}
-		}
+		const msg = readMailboxMessage(file);
+		if (msg) out.push(msg);
 	}
 	return out;
+}
+
+export function acknowledgeMailboxMessages(sessionId: string, messageIds: readonly string[]): number {
+	if (messageIds.length === 0) return 0;
+	const ids = new Set(messageIds);
+	const dir = mailboxDirFor(sessionId);
+	if (!fs.existsSync(dir)) return 0;
+	let names: string[] = [];
+	try {
+		names = fs.readdirSync(dir);
+	} catch {
+		return 0;
+	}
+	let removed = 0;
+	for (const name of names) {
+		let file = path.join(dir, name);
+		if (!name.endsWith(".json")) {
+			const recovered = recoverClaimedFile(dir, name);
+			if (!recovered) continue;
+			file = recovered;
+		}
+		const msg = readMailboxMessage(file);
+		if (!msg || !ids.has(msg.id)) continue;
+		try {
+			fs.unlinkSync(file);
+			removed++;
+		} catch {
+			// already removed by another process
+		}
+	}
+	return removed;
+}
+
+export function drainMailbox(sessionId: string): MailboxMessage[] {
+	const messages = listMailboxMessages(sessionId);
+	acknowledgeMailboxMessages(
+		sessionId,
+		messages.map((m) => m.id),
+	);
+	return messages;
 }

@@ -125,8 +125,12 @@ export function buildParagraphFrequencyBins(lengths: readonly number[]): {
 	bins: ParagraphFrequencyBin[];
 } {
 	if (lengths.length === 0) return { step: 5, bins: [] };
-	const minVal = Math.min(...lengths);
-	const maxVal = Math.max(...lengths);
+	let minVal = Infinity;
+	let maxVal = -Infinity;
+	for (const len of lengths) {
+		if (len < minVal) minVal = len;
+		if (len > maxVal) maxVal = len;
+	}
 	const baseStart = Math.floor(minVal / 5) * 5;
 
 	let step = Math.max(5, Math.ceil((maxVal - baseStart + 1) / 10));

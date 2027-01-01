@@ -1,19 +1,20 @@
 import fs from "node:fs";
-import { saveGlobalSettings } from "../../core/paths.js";
+import type { TranslateFn } from "../../core/i18n.js";
+import { updateGlobalSettings } from "../../core/paths.js";
 import { listSkills, readSkillContent } from "../../core/skills.js";
 import type { SkillRecord, SkillSource } from "../../core/types.js";
 import type { MenuContext } from "./types.js";
 
-function sourceTag(source: SkillSource): string {
-	if (source === "project") return "[项目]";
-	if (source === "shared") return "[共享·只读]";
-	return "[全局]";
+function sourceTag(t: TranslateFn, source: SkillSource): string {
+	if (source === "project") return t("skillSourceProject");
+	if (source === "shared") return t("skillSourceShared");
+	return t("skillSourceGlobal");
 }
 
-export function buildSkillInvocationPrompt(skill: SkillRecord, args?: string | undefined): string {
+export function buildSkillInvocationPrompt(skill: SkillRecord, args: string | undefined, t: TranslateFn): string {
+	const base = t("skillInvokePrompt", { path: skill.filePath, name: skill.name });
 	const extra = args?.trim();
-	const base = `请先使用 read 工具读取技能文档 \`${skill.filePath}\`，然后严格按照「${skill.name}」技能说明执行。`;
-	return extra ? `${base}\n\n用户需求：${extra}` : base;
+	return extra ? `${base}\n\n${t("skillInvokeUserTask", { task: extra })}` : base;
 }
 
 function toggleSkillDisabled(ctx: MenuContext, skillName: string): boolean {
@@ -22,7 +23,7 @@ function toggleSkillDisabled(ctx: MenuContext, skillName: string): boolean {
 	if (wasDisabled) current.delete(skillName);
 	else current.add(skillName);
 	ctx.globalSettings.disabledSkills = [...current].sort();
-	saveGlobalSettings(ctx.globalSettings);
+	updateGlobalSettings({ disabledSkills: ctx.globalSettings.disabledSkills });
 	return wasDisabled; // returns true if now enabled
 }
 
@@ -36,17 +37,20 @@ async function openSkillDetail(
 		const items = [
 			{
 				value: "toggle",
-				label: `${ctx.t("status")}：${isEnabled ? ctx.t("enabled") : ctx.t("disabled")}`,
-				description: isEnabled ? "按 Enter 禁用" : "按 Enter 启用",
+				label: ctx.t("settingValueNotice", {
+					label: ctx.t("status"),
+					value: isEnabled ? ctx.t("enabled") : ctx.t("disabled"),
+				}),
+				description: isEnabled ? ctx.t("skillToggleDescDisable") : ctx.t("skillToggleDescEnable"),
 			},
 			{
 				value: "invoke",
-				label: "▶ 立即调用此 Skill",
-				description: `也可用 /skill:${skill.name} [任务]`,
+				label: ctx.t("skillInvokeLabel"),
+				description: ctx.t("skillInvokeDesc", { name: skill.name }),
 			},
 			{
 				value: "view",
-				label: "查看 SKILL.md",
+				label: ctx.t("skillViewLabel"),
 				description: skill.filePath,
 			},
 			...(skill.readOnly
@@ -54,7 +58,7 @@ async function openSkillDetail(
 				: [{ value: "edit", label: ctx.t("editFile"), description: skill.filePath }]),
 		];
 
-		const action = await ctx.overlays.selectMenu(`${skill.name} ${sourceTag(skill.source)}`, items, {
+		const action = await ctx.overlays.selectMenu(`${skill.name} ${sourceTag((k, v) => ctx.t(k, v), skill.source)}`, items, {
 			subtitle: skill.description || skill.filePath,
 			width: "78%",
 		});
@@ -62,15 +66,15 @@ async function openSkillDetail(
 
 		if (action === "toggle") {
 			const nowOn = toggleSkillDisabled(ctx, skill.name);
-			ctx.appendNotice(`Skill「${skill.name}」已${nowOn ? "启用" : "禁用"}`, "ok");
+			ctx.appendNotice(ctx.t(nowOn ? "skillEnabledNotice" : "skillDisabledNotice", { name: skill.name }), "ok");
 			continue;
 		}
 		if (action === "invoke") {
-			const task = await ctx.overlays.promptTextInput(`调用 ${skill.name}（可选任务说明）`, {
-				subtitle: "留空直接按技能说明启动，或输入具体问题/关键词",
+			const task = await ctx.overlays.promptTextInput(ctx.t("skillInvokePromptTitle", { name: skill.name }), {
+				subtitle: ctx.t("skillInvokePromptSubtitle"),
 			});
 			if (task === null) continue;
-			await onInvokeSkill(buildSkillInvocationPrompt(skill, task));
+			await onInvokeSkill(buildSkillInvocationPrompt(skill, task, (k, v) => ctx.t(k, v)));
 			return true;
 		}
 		if (action === "view") {
@@ -94,18 +98,18 @@ export async function runSkillMenu(
 	while (true) {
 		const skills = listSkills(ctx.getProject()?.root);
 		if (skills.length === 0) {
-			ctx.appendNotice("未发现任何 Skill（可放至 ~/.yoop/skills/、.yoop/skills/ 或 ~/.agents/skills/）", "warn");
+			ctx.appendNotice(ctx.t("skillNoneFound"), "warn");
 			return;
 		}
 		const disabledSet = new Set(ctx.globalSettings.disabledSkills ?? []);
 		const items = skills.map((s) => ({
 			value: s.name,
-			label: `${disabledSet.has(s.name) ? "[ ]" : "[✓]"} ${s.name} ${sourceTag(s.source)}`,
+			label: `${disabledSet.has(s.name) ? "[ ]" : "[✓]"} ${s.name} ${sourceTag((k, v) => ctx.t(k, v), s.source)}`,
 			description: s.description || s.filePath,
 		}));
 
 		const picked = await ctx.overlays.selectMenu(ctx.t("cmd_skills"), items, {
-			subtitle: `共 ${skills.length} 个（项目 > ~/.yoop/skills > ~/.agents/skills）`,
+			subtitle: ctx.t("skillMenuSubtitle", { count: skills.length }),
 			initialIndex: Math.min(cursorIndex, Math.max(0, items.length - 1)),
 			footerHint: ctx.t("hintModules"),
 			searchable: true,
@@ -131,7 +135,7 @@ export async function runSkillMenu(
 			const idx = skills.findIndex((s) => s.name === name);
 			if (idx >= 0) cursorIndex = idx;
 			const nowOn = toggleSkillDisabled(ctx, name);
-			ctx.appendNotice(`Skill「${name}」已${nowOn ? "启用" : "禁用"}`, "ok");
+			ctx.appendNotice(ctx.t(nowOn ? "skillEnabledNotice" : "skillDisabledNotice", { name }), "ok");
 			continue;
 		}
 

@@ -137,7 +137,7 @@
     <g transform="translate(256, 144)">
       <text x="0" y="0" fill="#F5F2EC" font-family="'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="94" font-weight="800" letter-spacing="-2.5">Yoop</text>
       <rect x="252" y="-54" width="76" height="28" rx="14" fill="#F59E0B" fill-opacity="0.12" stroke="#F59E0B" stroke-opacity="0.45" stroke-width="1"/>
-      <text x="290" y="-35" text-anchor="middle" fill="#FCD34D" font-family="'JetBrains Mono', 'Cascadia Mono', monospace" font-size="13" font-weight="600">v1.0.4</text>
+      <text x="290" y="-35" text-anchor="middle" fill="#FCD34D" font-family="'JetBrains Mono', 'Cascadia Mono', monospace" font-size="13" font-weight="600">v1.1.0</text>
 
       <text x="4" y="56" fill="#E5DFD5" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif" font-size="24" font-weight="600" letter-spacing="1.6">开启你的 Yarn Loop</text>
       <text x="4" y="88" fill="#8B92A1" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif" font-size="15" font-weight="400" letter-spacing="0.6">为自由创作者打造的终端写作 Agent</text>

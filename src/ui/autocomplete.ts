@@ -1,49 +1,5 @@
-import fs from "node:fs";
-import path from "node:path";
 import type { PiTuiModule } from "../agent/pi-bridge.js";
-
-const SKIP_DIRS = new Set([".git", "node_modules", "dist", ".next", ".turbo"]);
-const SKIP_YOOP_SUBDIRS = new Set(["sessions", "mailbox", "tmp"]);
-const MAX_INDEX_FILES = 600;
-
-interface ScannedEntry {
-	relPath: string;
-	name: string;
-	isDir: boolean;
-}
-
-function scanProjectFiles(projectRoot: string): ScannedEntry[] {
-	const root = path.resolve(projectRoot);
-	if (!fs.existsSync(root)) return [];
-	const out: ScannedEntry[] = [];
-
-	const walk = (dir: string, relPrefix: string, depth: number): void => {
-		if (out.length >= MAX_INDEX_FILES || depth > 6) return;
-		let entries: fs.Dirent[];
-		try {
-			entries = fs.readdirSync(dir, { withFileTypes: true });
-		} catch {
-			return;
-		}
-		entries.sort((a, b) => a.name.localeCompare(b.name));
-		for (const entry of entries) {
-			if (out.length >= MAX_INDEX_FILES) break;
-			const isDir = entry.isDirectory();
-			if (isDir) {
-				if (SKIP_DIRS.has(entry.name)) continue;
-				if (relPrefix === ".yoop" && SKIP_YOOP_SUBDIRS.has(entry.name)) continue;
-			}
-			const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
-			out.push({ relPath: rel, name: entry.name, isDir });
-			if (isDir) {
-				walk(path.join(dir, entry.name), rel, depth + 1);
-			}
-		}
-	};
-
-	walk(root, "", 0);
-	return out;
-}
+import { getProjectFileEntries, type ScannedEntry } from "../core/file-index.js";
 
 export function extractAtMentionPrefix(textBeforeCursor: string): { prefix: string; query: string; quoted: boolean } | null {
 	const quotedMatch = textBeforeCursor.match(/(?:^|[\s([{"'`])@"([^"]*)$/);
@@ -85,7 +41,7 @@ export function getAtFileSuggestions(
 	quoted: boolean,
 	limit = 16,
 ): Array<{ value: string; label: string; description: string }> {
-	const entries = scanProjectFiles(projectRoot);
+	const entries = getProjectFileEntries(projectRoot);
 	const scored = entries
 		.map((entry) => ({ entry, score: scoreEntry(entry, query) }))
 		.filter((item) => item.score > 0)

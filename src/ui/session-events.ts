@@ -6,23 +6,24 @@ import type {
 	PiTuiModule,
 } from "../agent/pi-bridge.js";
 import { formatCompactionFailure } from "../core/compaction.js";
+import type { TranslateFn } from "../core/i18n.js";
 import { c, createMarkdownTheme, toolErrorBg } from "./theme.js";
 import type { ThinkingBlockController } from "./thinking-block.js";
 import type { ToolCardController } from "./tool-cards.js";
 
-export function classifyProviderError(errorMessage: string): string | null {
+export function classifyProviderError(errorMessage: string, t: TranslateFn): string | null {
 	const msg = errorMessage || "";
-	if (/content_filter|data_inspection_failed|sensitive|moderation|safety|inappropriate|risk|policy|blocked|audit|违禁|敏感|合规|审核/i.test(msg)) {
-		return "可能触发厂商内容审核 / 敏感词拦截，可改写措辞或 /model 切换模型后 /retry";
+	if (/content_filter|data_inspection_failed|sensitive|moderation|safety|inappropriate|risk|policy|blocked|audit|\u8fdd\u7981|\u654f\u611f|\u5408\u89c4|\u5ba1\u6838/i.test(msg)) {
+		return t("errorHintModeration");
 	}
 	if (/401|403|invalid[_ ]api[_ ]key|unauthorized|forbidden|authentication/i.test(msg)) {
-		return "鉴权失败，请检查 /model -> 厂商 API Key 与套餐端点是否匹配";
+		return t("errorHintAuth");
 	}
 	if (/429|rate[_ ]limit|quota|insufficient[_ ]balance|1113|overloaded/i.test(msg)) {
-		return "触发限流或余额不足，可稍后 /retry 或切换模型";
+		return t("errorHintRateLimit");
 	}
 	if (/econnrefused|etimedout|enotfound|fetch failed|network|socket|timeout/i.test(msg)) {
-		return "网络连接失败，请检查接口地址、代理或本地服务是否启动";
+		return t("errorHintNetwork");
 	}
 	return null;
 }
@@ -31,13 +32,14 @@ export class SessionStreamController {
 	private pendingStreamText = "";
 	private streamingComponent: PiMarkdown | null = null;
 	private emittedTextInTurn = false;
+	private pendingError: string | null = null;
 
 	constructor(
 		private readonly tuiLib: PiTuiModule,
 		private readonly tui: PiTuiAltScreen,
 		private readonly transcript: PiContainer,
 		private readonly toolCards: ToolCardController,
-		private readonly t: (key: string) => string,
+		private readonly t: TranslateFn,
 		private readonly setStatusText: (text: string) => void,
 		private readonly onNotice?: (msg: string, level?: "info" | "ok" | "warn" | "err") => void,
 		private readonly onTurnError?: (errorMessage: string) => void,
@@ -50,19 +52,26 @@ export class SessionStreamController {
 		this.pendingStreamText = "";
 		this.streamingComponent = null;
 		this.emittedTextInTurn = false;
+		this.pendingError = null;
+	}
+
+	private flushPendingError(): void {
+		const errMsg = this.pendingError;
+		if (!errMsg) return;
+		this.pendingError = null;
+		this.renderErrorCard(errMsg);
+		this.onTurnError?.(errMsg);
 	}
 
 	renderErrorCard(rawError: string): void {
-		const clean = (rawError || "未知错误").trim().slice(0, 400);
-		const hint = classifyProviderError(clean);
+		const clean = (rawError || this.t("unknownError")).trim().slice(0, 400);
+		const hint = classifyProviderError(clean, this.t);
 		const lines = [
-			`${c.err("✕")} ${c.bold("模型请求失败")}`,
+			`${c.err("✕")} ${c.bold(this.t("requestFailedTitle"))}`,
 			c.toolError(clean),
 		];
 		if (hint) lines.push(c.warn(hint));
-		const retryHint = this.hasFallbackModel?.()
-			? "输入 /retry 重试 · /retry fallback 用备用模型接力 · /model 切换模型"
-			: "输入 /retry 重试 · /model 切换模型后重试";
+		const retryHint = this.hasFallbackModel?.() ? this.t("retryHintWithFallback") : this.t("retryHint");
 		lines.push(c.subtle(retryHint));
 
 		const box = new this.tuiLib.Box(1, 0, toolErrorBg);
@@ -112,33 +121,41 @@ export class SessionStreamController {
 			this.setStatusText("");
 			if (msg?.role === "assistant") {
 				if (msg.stopReason === "error") {
-					const errMsg = msg.errorMessage || "厂商未返回具体错误信息";
-					this.renderErrorCard(errMsg);
-					this.onTurnError?.(errMsg);
+					this.pendingError = msg.errorMessage || this.t("providerEmptyError");
+					this.tui.requestRender();
 					return;
 				}
 				if (msg.stopReason === "aborted" && !hadText) {
-					this.onNotice?.("已中止生成", "warn");
+					this.onNotice?.(this.t("generationAborted"), "warn");
 				}
 			}
 			this.tui.requestRender();
 			return;
 		}
+		if (event.type === "agent_end") {
+			if (event.willRetry === false) this.flushPendingError();
+			this.tui.requestRender();
+			return;
+		}
 		if (event.type === "auto_retry_start") {
+			this.pendingError = null;
 			const attempt = event.attempt ?? 1;
 			const max = event.maxAttempts ?? 1;
 			const secs = Math.max(1, Math.ceil((event.delayMs ?? 1000) / 1000));
-			const errText = event.errorMessage ? `（${event.errorMessage.slice(0, 80)}）` : "";
-			this.setStatusText(`重试 ${attempt}/${max} (${secs}s)…`);
-			this.onNotice?.(`请求失败，${secs}s 后自动重试 ${attempt}/${max}${errText}`, "warn");
+			const errText = event.errorMessage ? this.t("retryErrorDetail", { error: event.errorMessage.slice(0, 80) }) : "";
+			this.setStatusText(this.t("retryStatus", { attempt, max, secs }));
+			this.onNotice?.(this.t("retryScheduledNotice", { secs, attempt, max, detail: errText }), "warn");
 			this.tui.requestRender();
 			return;
 		}
 		if (event.type === "auto_retry_end") {
 			this.setStatusText("");
 			if (event.success === false) {
+				this.flushPendingError();
 				const attempts = event.attempt ?? 0;
-				this.onNotice?.(`自动重试 ${attempts} 次后仍失败，可输入 /retry 重试或 /model 换模型`, "err");
+				this.onNotice?.(this.t("retryExhaustedNotice", { attempts }), "err");
+			} else {
+				this.pendingError = null;
 			}
 			this.tui.requestRender();
 			return;
@@ -153,7 +170,12 @@ export class SessionStreamController {
 			this.thinkingBlocks?.finishStreaming();
 			this.toolCards.startTool(event.toolCallId, event.toolName ?? "", event.args);
 		} else if (event.type === "tool_execution_end") {
-			this.toolCards.finishTool(event.toolCallId, Boolean(event.isError), event.result);
+			const result = event.result;
+			this.toolCards.finishTool(
+				event.toolCallId,
+				Boolean(event.isError),
+				typeof result === "string" || (result && "content" in result) ? result : undefined,
+			);
 		}
 	}
 }

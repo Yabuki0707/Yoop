@@ -1,5 +1,54 @@
 # Changelog
 
+## v1.1.0 (2027-01-02)
+
+安全边界、稳定性、性能与多语言支持的综合改进版本；`/model` 新增「从 Pi 导入」入口。
+
+### 安全与边界
+- **项目 hooks 信任门**：项目内 `.yoop/hooks.json` 默认不再自动执行；首次打开项目需显式信任（记录到 `~/.yoop/trusted-projects.json`），未信任只跑全局 hooks；hook 子进程环境改为白名单，不再继承完整环境变量。
+- **权限收紧**：项目 `config.json` 的 `permission` 不再生效，权限只认用户级 `~/.yoop/settings.json` 或启动参数；权限档位做枚举校验，非法值回退 `ask` 并 fail-closed（不再误当 `auto`）；`ask` 档 bash 确认展示完整命令（不再截断 80 字符）。
+- **路径边界统一**：guard 与 Pi 工具共用同一路径解析（`~`/`@`/`file://` 前缀、Windows 盘符、symlink/junction 按真实路径判定）；修复 `..foo` 文件名误拦截。
+- **检查点**：改为 `.yoop/checkpoints/` 独立小文件 + 总字节预算（4MB / 40 条）与淘汰；按字节保存原文件（GBK/UTF-16 在 `/undo` 不再写成乱码）；加载时做完整形状 + 项目边界校验；`/undo` 前校验当前指纹（STALE 二次确认）。
+- **Pi 目录红线**：取消 `~/.pi/agent` 可写回退，只用 `~/.yoop/agent`；`/model` 新增「从 Pi 导入」选项（用户主动触发，幂等防重复）。
+- 共享 JSON 加跨进程文件锁（settings / recent / sessions-index / hooks / providers / 项目 config），多窗口不再互相覆盖。
+- 跨会话 `send_message`：`readonly` 档禁止发送；接收端先展示来源与内容、确认后才注入。
+- `providers.json` 全字段校验、非法条目丢弃并告警；POSIX 下以 0600/0700 权限保存。
+- 其它：`config.json` 为 `null` 的 TypeError、跨平台路径大小写比较、hooks 写回保留原始文档等。
+
+### 修复
+- `/retry` 改用 Pi 真实契约（`appendContextEdit` + `state.messages`），不再重发用户消息；重试目标从当前会话推导，切换会话不再串。
+- headless 模式：模型失败不再当成功（`ok:false`、非 0 退出）；初始化错误统一捕获，`--json` 恒输出合法 JSON。
+- mailbox：读确认分离、崩溃可恢复（`.reading.*` 回收）、`stop()` 不丢消息。
+- 错误卡只在确认不再重试后渲染；斜杠命令错误边界（不再崩 TUI）；`text_stats` 大数组不再爆栈。
+- 终端：编辑器去 shell 注入、启动失败报告失败；Windows PowerShell 启动参数正确转义；外部编辑走临时副本、校验后原子替换。
+- diff 末尾换行行数、shortPath 兄弟目录、`/btw` 临时文件与 fallback、split-chapters 跨卷误报等。
+
+### 性能
+- Pi 目录解析缓存 + 文件系统候选优先（启动少 1.5~2.7s）；Windows 项目选择器 powershell 解析缓存。
+- 状态栏 / 提示词 / 技能 / 禁词热路径缓存（状态栏每帧 39 次 fs 操作 → 0 次读盘；`composeSystemPrompt` 293 次 fs → 31 次）。
+- 思考块流式渲染尾窗化、`@` 补全文件索引缓存、子代理增量预览、cli 懒加载、`/resume` 索引单次加载、sessions-index 上限。
+
+### i18n（17 语种全量补齐）
+- 词典 133 → 486 键；14 个非主语言缺失键全部补齐（16 个非中文 locale 共补 6675 条译文）。
+- 34 个 UI 文件硬编码中文全部迁入词典；ask 词表并入主词典（`askT` 委托 `t()`）。
+- `t()` / `I18nKey` 强类型键 + 插值 + 缺键 fail-fast；check-arch 门禁提升为 17 语种全量键对齐 + `src/ui/**` 禁止硬编码中文。
+
+### 质量门禁 · 文档 · 发布
+- check-arch 改用词法扫描：动态 import、裸包、`any` 全位置、循环依赖、entry 层规则、`console`/TODO/空 catch、零测试模块门禁（零测试运行时模块 25 → 0，5 个纯类型模块豁免）。
+- tsconfig 开 `noUnusedLocals` / `noUnusedParameters` / `noImplicitOverride` / `noUncheckedSideEffectImports` / `noEmitOnError`；`verify` 精简为 `check:arch && check:release && npm test`。
+- Pi 引擎版本锁定：`piEngine` 声明 `1.5.0`（`>=1.5.0 <1.6.0`），启动校验，安装脚本 / CI 精确版本。
+- 发布链路：打包生成 `SHA256SUMS` 并安装时校验；新增 `check:release` 版本一致性门禁；CI 增加 Windows + Node 22.19/24 矩阵与 tag 触发的 release job。
+- 文档：`docs/usage.md` 重写、README 命令数 / 技能数 / 清单与代码对齐、`AGENTS.md` 作为唯一规则源。
+- `@types/node` 降到 `^22`，与 `engines >=22.19.0` 对齐。
+- 测试 104 → 240；新增 14 个测试文件。
+
+### 已知边界
+- core/agent 内部生成的部分提示串与 CLI/headless 中文输出未入词典（当前仅覆盖 UI 层）。
+- Pi 运行时类型仍为手工对齐 + 真实类型探针测试（Pi 非本地依赖，未改为直接 `import type`）。
+
+### 更新
+- 版本号、安装脚本、Banner 及全部 17 份 README 统一更新至 `v1.1.0`。
+
 ## v1.0.4 (2026-12-27)
 
 ### 新增

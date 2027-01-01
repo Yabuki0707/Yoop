@@ -50,7 +50,8 @@ export class OptionList implements PiSelectList {
 		items: Array<PiSelectItem<string>>,
 		maxVisible: number,
 		theme: PiSelectListTheme,
-		helpers: OptionListHelpers = {},
+		helpers: OptionListHelpers,
+		private readonly noMatchText: string,
 	) {
 		this.allItems = [...items];
 		this.filteredItems = [...items];
@@ -201,7 +202,7 @@ export class OptionList implements PiSelectList {
 	render(width: number): string[] {
 		const w = Math.max(20, width);
 		if (this.filteredItems.length === 0) {
-			return [this.theme.noMatch("  （无匹配选项）")];
+			return [this.theme.noMatch(`  ${this.noMatchText}`)];
 		}
 
 		const lines: string[] = [];

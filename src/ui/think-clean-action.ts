@@ -1,7 +1,7 @@
 import type { PiAgentSession, PiModelRuntime } from "../agent/pi-bridge.js";
 import { runThinkingClean } from "../agent/thinking-clean.js";
-import { getLanguageMeta } from "../core/i18n.js";
-import { saveGlobalSettings } from "../core/paths.js";
+import { getLanguageMeta, type TranslateFn } from "../core/i18n.js";
+import { updateGlobalSettings } from "../core/paths.js";
 import { parseThinkCleanArgs } from "../core/thinking-clean.js";
 import type { GlobalSettings, PromptState, ThinkingDisplayMode } from "../core/types.js";
 import type { NoticeFn } from "./session-actions.js";
@@ -16,14 +16,17 @@ export function nextThinkingDisplayMode(cur: ThinkingDisplayMode): ThinkingDispl
 export function cycleAndSaveThinkingDisplay(
 	globalSettings: GlobalSettings,
 	thinkingBlocks: ThinkingBlockController | null,
-	t: (key: string) => string,
+	t: TranslateFn,
 	appendNotice: NoticeFn,
 ): void {
 	const next = nextThinkingDisplayMode(globalSettings.thinkingDisplay ?? "collapsed");
 	globalSettings.thinkingDisplay = next;
-	saveGlobalSettings(globalSettings);
+	updateGlobalSettings({ thinkingDisplay: next });
 	thinkingBlocks?.applyGlobalMode(next);
-	appendNotice(`${t("thinkingDisplay")}：${t(`thinkingDisplay_${next}`)}`, "info");
+	appendNotice(
+		t("settingValueNotice", { label: t("thinkingDisplay"), value: t(`thinkingDisplay_${next}`) }),
+		"info",
+	);
 }
 
 export interface ThinkCleanActionParams {
@@ -32,6 +35,7 @@ export interface ThinkCleanActionParams {
 	rawArgs: string;
 	promptState: PromptState;
 	thinkingBlocks: ThinkingBlockController | null;
+	t: TranslateFn;
 	setStatusText: (text: string) => void;
 	setAbortController: (ac: AbortController | null) => void;
 	appendNotice: NoticeFn;
@@ -46,7 +50,7 @@ export async function executeThinkCleanAction(params: ThinkCleanActionParams): P
 		return;
 	}
 	if (!parsed.strip && !params.modelRuntime) {
-		params.appendNotice("模型运行时未就绪", "err");
+		params.appendNotice(params.t("runtimeNotReady"), "err");
 		return;
 	}
 
@@ -58,7 +62,7 @@ export async function executeThinkCleanAction(params: ThinkCleanActionParams): P
 	const work = async (): Promise<void> => {
 		const ac = new AbortController();
 		params.setAbortController(ac);
-		params.setStatusText(parsed.strip ? "清空思维链…" : "洁净思维链…");
+		params.setStatusText(parsed.strip ? params.t("thinkCleanClearingStatus") : params.t("thinkCleanCleaningStatus"));
 		try {
 			const res = await runThinkingClean({
 				session: params.session,
@@ -68,7 +72,9 @@ export async function executeThinkCleanAction(params: ThinkCleanActionParams): P
 				cotLanguagePromptName,
 				signal: ac.signal,
 				onProgress: (done, total) => {
-					params.setStatusText(`${parsed.strip ? "清空思维链" : "洁净思维链"} ${done}/${total}…`);
+					params.setStatusText(
+						params.t(parsed.strip ? "thinkCleanClearingProgress" : "thinkCleanCleaningProgress", { done, total }),
+					);
 				},
 			});
 			if (!res.ok) {
@@ -77,19 +83,37 @@ export async function executeThinkCleanAction(params: ThinkCleanActionParams): P
 			}
 			if (res.cleanedEntries === 0) {
 				if (!params.silentWhenEmpty) {
-					params.appendNotice("没有需要清洗的未洗思维链", "info");
+					params.appendNotice(params.t("thinkCleanNothingToClean"), "info");
 				}
 				return;
 			}
 			params.thinkingBlocks?.applyCleanUpdates(res.updates);
-			const langNote = hasCotLangModule && cotLanguagePromptName ? ` · 语言：${cotLanguagePromptName}` : "";
-			const remNote = res.remainingTurns > 0 ? ` · 剩 ${res.remainingTurns} 轮未洗` : "";
-			const sigNote = res.strippedCryptoSignatures > 0 ? ` · 已剥离 ${res.strippedCryptoSignatures} 个厂商签名` : "";
-			const redNote = res.skippedRedacted > 0 ? ` · 保留 ${res.skippedRedacted} 个加密块` : "";
+			const langNote = hasCotLangModule && cotLanguagePromptName
+				? params.t("thinkCleanLangNote", { lang: cotLanguagePromptName })
+				: "";
+			const remNote = res.remainingTurns > 0 ? params.t("thinkCleanRemainingNote", { n: res.remainingTurns }) : "";
+			const sigNote =
+				res.strippedCryptoSignatures > 0 ? params.t("thinkCleanSigNote", { n: res.strippedCryptoSignatures }) : "";
+			const redNote = res.skippedRedacted > 0 ? params.t("thinkCleanRedactedNote", { n: res.skippedRedacted }) : "";
 			const summary =
 				res.mode === "strip"
-					? `已清空 ${res.cleanedTurns} 轮 / ${res.cleanedEntries} 条思维链（移除 ${res.charsBefore} 字${remNote}${redNote}）`
-					: `已洁净 ${res.cleanedTurns} 轮 / ${res.cleanedEntries} 条思维链（${res.charsBefore} → ${res.charsAfter} 字${langNote}${remNote}${sigNote}${redNote}）`;
+					? params.t("thinkCleanStripSummary", {
+							turns: res.cleanedTurns,
+							entries: res.cleanedEntries,
+							chars: res.charsBefore,
+							remNote,
+							redNote,
+						})
+					: params.t("thinkCleanSummary", {
+							turns: res.cleanedTurns,
+							entries: res.cleanedEntries,
+							before: res.charsBefore,
+							after: res.charsAfter,
+							langNote,
+							remNote,
+							sigNote,
+							redNote,
+						});
 			params.appendNotice(summary, "ok");
 		} finally {
 			params.setAbortController(null);
@@ -109,6 +133,7 @@ export async function runPromptWithOptionalAutoClean(params: {
 	shouldSkipAutoClean: () => boolean;
 	getPromptState: () => PromptState;
 	thinkingBlocks: ThinkingBlockController | null;
+	t: TranslateFn;
 	setStatusText: (text: string) => void;
 	setAbortController: (ac: AbortController | null) => void;
 	appendNotice: NoticeFn;
@@ -121,6 +146,7 @@ export async function runPromptWithOptionalAutoClean(params: {
 			rawArgs: "1",
 			promptState: params.getPromptState(),
 			thinkingBlocks: params.thinkingBlocks,
+			t: params.t,
 			setStatusText: params.setStatusText,
 			setAbortController: params.setAbortController,
 			appendNotice: params.appendNotice,

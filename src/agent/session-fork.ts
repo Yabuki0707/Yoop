@@ -6,6 +6,7 @@ import {
 	allocateSessionId,
 	findSessionIdByFile,
 	isValidSessionId,
+	normalizeSessionFilePath,
 	registerSessionInIndex,
 } from "../core/session-id.js";
 import type { PiAgentSession, PiSessionEntry } from "./pi-bridge.js";
@@ -26,8 +27,13 @@ export function readYoopSessionIdFromEntries(entries: readonly PiSessionEntry[] 
 	return null;
 }
 
-export function readYoopSessionIdFromFile(sessionFile: string | undefined): string | null {
-	const indexed = findSessionIdByFile(sessionFile);
+export function readYoopSessionIdFromFile(
+	sessionFile: string | undefined,
+	preloadedIndex?: ReadonlyMap<string, string>,
+): string | null {
+	const key = normalizeSessionFilePath(sessionFile);
+	if (!key) return null;
+	const indexed = preloadedIndex ? preloadedIndex.get(key) : findSessionIdByFile(sessionFile);
 	if (indexed) return indexed;
 	if (!sessionFile || !fs.existsSync(sessionFile)) return null;
 	try {

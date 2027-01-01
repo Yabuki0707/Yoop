@@ -26,7 +26,7 @@
 
 <br/>
 
-[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
+[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CI%20VERIFY)](https://github.com/Yabuki0707/Yoop/actions)
 [![License](https://img.shields.io/badge/%D8%A6%D9%89%D8%AC%D8%A7%D8%B2%DB%95%D8%AA%D9%86%D8%A7%D9%85%DB%95-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](../../LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -41,7 +41,7 @@
 [![🧱 ئالتە قەۋەتلىك ئەسكەرتىش](https://img.shields.io/badge/%F0%9F%A7%B1_%D8%A6%D8%A7%D9%84%D8%AA%DB%95_%D9%82%DB%95%DB%8B%DB%95%D8%AA%D9%84%D9%89%D9%83_%D8%A6%DB%95%D8%B3%D9%83%DB%95%D8%B1%D8%AA%D9%89%D8%B4-18181B?style=for-the-badge)](#1-لېگو-شەكىللىك-ئالتە-قەۋەتلىك-قايتا-يۈكلىنىدىغان-ئەسكەرتىش-سۆزى-prompt)
 [![🧠 ئانا تىل تەپەككۇر زەنجىرى](https://img.shields.io/badge/%F0%9F%A7%A0_%D8%A6%D8%A7%D9%86%D8%A7_%D8%AA%D9%89%D9%84_CoT-18181B?style=for-the-badge)](#2-ئانا-تىل-تەپەككۇر-زەنجىرى--think-clean-ئانا-تىلنىڭ-ساپلىقىنى-قوغداش)
 [![🪝 Hooks](https://img.shields.io/badge/%F0%9F%AA%9D_Hooks-18181B?style=for-the-badge)](#3-ئېنىق-ھاياتلىق-دەۋرى-ئىلمەكلىرى-hooks)
-[![📦 Release v1.0.4](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.0.4-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
+[![📦 Release v1.1.0](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.0-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
 
 <br/>
 
@@ -91,7 +91,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### بۇيرۇق قۇرىغا كۆنمىگەنمۇ؟ Release بوغچىسىنى بىۋاسىتە چۈشۈرۈڭ
 
-[**Releases v1.0.4**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4) غا بېرىپ `yoop-v1.0.4.zip` نى چۈشۈرۈپ يېشىڭ، ئىچىدىكى **`双击安装-Windows.cmd`** (Windows قوش چەكمە ئورنىتىش قورالى) نى قوش چەكسىڭىزلا ئورنىتىلىدۇ.
+[**Releases v1.1.0**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0) غا بېرىپ `yoop-v1.1.0.zip` نى چۈشۈرۈپ يېشىڭ، ئىچىدىكى **`双击安装-Windows.cmd`** (Windows قوش چەكمە ئورنىتىش قورالى) نى قوش چەكسىڭىزلا ئورنىتىلىدۇ.
 
 ### ئاچقۇچىلار / مەنبە كودىدىن ئورنىتىش
 
@@ -188,7 +188,7 @@ Yoop قوش سۇغۇرتا يولغا قويغان:
 ## 📋 تەپسىلىي تىزىملىك (ئېچىش ئۈچۈن چېكىڭ)
 
 <details>
-<summary><b>⌨️ بارلىق يانتۇ سىزىق بۇيرۇقلىرىنىڭ تېز جەدۋىلى (19 يادرولۇق بۇيرۇق)</b></summary>
+<summary><b>⌨️ بارلىق يانتۇ سىزىق بۇيرۇقلىرىنىڭ تېز جەدۋىلى (20 يادرولۇق بۇيرۇق)</b></summary>
 
 | بۇيرۇق | چۈشەندۈرۈش |
 |---|---|

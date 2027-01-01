@@ -9,7 +9,8 @@ const {
 	buildThinkingCleanPrompt,
 	extractCleanedSummaryText,
 } = await import("../dist/core/thinking-clean.js");
-const { runThinkingClean, countUncleanedThinkingTurns } = await import("../dist/agent/thinking-clean.js");
+const { runThinkingClean } = await import("../dist/agent/thinking-clean.js");
+const uncleanedCount = (session) => findUncleanedThinkingTurns(session.sessionManager.getBranch()).length;
 
 function makeSessionFixture(entries, initialLeaf = null) {
 	const list = [...entries];
@@ -64,19 +65,18 @@ function makeSessionFixture(entries, initialLeaf = null) {
 		}),
 	};
 
+	const stateObj = { messages: [] };
+	const session = {
+		model: { provider: "deepseek", id: "deepseek-reasoner", api: "openai-completions" },
+		sessionManager,
+		agent: { state: stateObj },
+	};
+
 	return {
-		session: {
-			model: { provider: "deepseek", id: "deepseek-reasoner", api: "openai-completions" },
-			sessionManager,
-			agent: {
-				replaceMessages: (msgs) => {
-					replacedMessages = msgs;
-				},
-			},
-		},
+		session,
 		edits,
 		customEntries,
-		getReplacedMessages: () => replacedMessages,
+		getReplacedMessages: () => stateObj.messages,
 		list,
 	};
 }
@@ -203,7 +203,7 @@ test("runThinkingClean uses main model, commits atomically, updates uncleaned co
 		},
 	};
 
-	assert.equal(countUncleanedThinkingTurns(fixture.session), 2);
+	assert.equal(uncleanedCount(fixture.session), 2);
 	const progress = [];
 	const res1 = await runThinkingClean({
 		session: fixture.session,
@@ -219,7 +219,7 @@ test("runThinkingClean uses main model, commits atomically, updates uncleaned co
 	assert.equal(res1.cleanedEntries, 1);
 	assert.deepEqual(seenModels, ["deepseek-reasoner"]);
 	assert.deepEqual(progress, [[1, 1]]);
-	assert.equal(countUncleanedThinkingTurns(fixture.session), 1);
+	assert.equal(uncleanedCount(fixture.session), 1);
 	assert.equal(fixture.edits.length, 1);
 	assert.equal(fixture.edits[0].targetId, "a2");
 	assert.equal(fixture.edits[0].replacement.content[0].thinking, "构思二：暗线推进");
@@ -265,7 +265,7 @@ test("runThinkingClean uses main model, commits atomically, updates uncleaned co
 	assert.equal(resStrip.ok, true);
 	assert.equal(llmCalled, false);
 	assert.equal(resStrip.cleanedTurns, 1);
-	assert.equal(countUncleanedThinkingTurns(fixture.session), 0);
+	assert.equal(uncleanedCount(fixture.session), 0);
 	assert.equal(fixture.edits[1].targetId, "a1");
 	assert.deepEqual(fixture.edits[1].replacement.content, [{ type: "text", text: "第一章" }]);
 });

@@ -1,12 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { runHooksForEvent } from "../core/hooks.js";
+import { ensureDefaultHookScripts } from "../core/hook-presets.js";
 import { loadGlobalSettings } from "../core/paths.js";
 import { initYoopProject, isYoopProject, loadProject } from "../core/project.js";
-import { ensureDefaultPromptFiles } from "../core/prompts.js";
+import { ensureDefaultPromptFiles, collectConfigWarnings } from "../core/prompts.js";
+import { takeSeedPreservedFiles } from "../core/seed.js";
 import { ensureDefaultSkills } from "../core/skills.js";
 import type { GlobalSettings, ModelRef, PermissionTier, PromptState, ThinkingLevel } from "../core/types.js";
-import { createYoopModelRuntime, createYoopSession, pickInitialModel } from "./session.js";
+import type { PiAgentSession } from "./pi-bridge.js";
+import { createYoopModelRuntime, createYoopSession, pickInitialModel, type YoopSessionHandle } from "./session.js";
 import { SubagentManager } from "./subagents.js";
 
 export interface HeadlessRunOptions {
@@ -26,21 +29,40 @@ export interface HeadlessRunResult {
 	modelId: string;
 	text: string;
 	error?: string | undefined;
+	warnings?: string[] | undefined;
 }
 
 const VALID_TIERS = new Set<PermissionTier>(["readonly", "ask", "auto"]);
 const VALID_THINKING = new Set<ThinkingLevel>(["off", "minimal", "low", "medium", "high", "xhigh"]);
 
 export function parsePermissionTierArg(raw: string | null | undefined): PermissionTier | null {
-	if (!raw) return null;
+	if (raw === null || raw === undefined) return null;
 	const low = raw.trim().toLowerCase() as PermissionTier;
-	return VALID_TIERS.has(low) ? low : null;
+	if (!VALID_TIERS.has(low)) {
+		throw new Error(`无效的 --mode 取值：${raw}（可选：readonly | ask | auto）`);
+	}
+	return low;
 }
 
 export function parseThinkingLevelArg(raw: string | null | undefined): ThinkingLevel | null {
-	if (!raw) return null;
+	if (raw === null || raw === undefined) return null;
 	const low = raw.trim().toLowerCase() as ThinkingLevel;
-	return VALID_THINKING.has(low) ? low : null;
+	if (!VALID_THINKING.has(low)) {
+		throw new Error(`无效的 --thinking 取值：${raw}（可选：off | minimal | low | medium | high | xhigh）`);
+	}
+	return low;
+}
+
+export function detectAssistantFailure(session: Pick<PiAgentSession, "messages" | "agent">): string | null {
+	const msgs = session.messages ?? session.agent?.state?.messages ?? [];
+	for (let i = msgs.length - 1; i >= 0; i--) {
+		const msg = msgs[i];
+		if (!msg || msg.role !== "assistant") continue;
+		if (msg.stopReason === "error") return msg.errorMessage || "模型返回错误";
+		if (msg.stopReason === "aborted") return "模型请求已中止";
+		return null;
+	}
+	return null;
 }
 
 export function matchModelBySpec(models: readonly ModelRef[], spec: string | null | undefined): ModelRef | undefined {
@@ -58,7 +80,6 @@ export function matchModelBySpec(models: readonly ModelRef[], spec: string | nul
 }
 
 function readProjectPromptState(
-	projectRoot: string,
 	themeFile: string,
 	mainPrompt: string | null,
 	modules: string[] | null,
@@ -78,96 +99,134 @@ function readProjectPromptState(
 }
 
 export async function runHeadlessPrompt(options: HeadlessRunOptions): Promise<HeadlessRunResult> {
-	ensureDefaultPromptFiles();
-	ensureDefaultSkills();
-
-	const globalSettings = loadGlobalSettings();
-	const targetRoot = path.resolve(options.projectRoot);
-	if (!isYoopProject(targetRoot)) {
-		initYoopProject(targetRoot, { permission: options.permissionTier ?? globalSettings.defaultPermission });
-	}
-	const project = loadProject(targetRoot);
-	if (!project) {
-		return { ok: false, sessionId: "", modelId: "", text: "", error: `无法加载项目：${targetRoot}` };
-	}
-
-	const rt = await createYoopModelRuntime();
-	const available = await rt.modelRuntime.getAvailable();
-	const model =
-		matchModelBySpec(available, options.modelSpec) ??
-		pickInitialModel(available, globalSettings, rt.piSettingsPath);
-	if (!model) {
-		return {
-			ok: false,
-			sessionId: "",
-			modelId: "",
-			text: "",
-			error: options.modelSpec ? `未找到指定模型：${options.modelSpec}` : "未检测到可用模型，请先配置厂商/模型",
-		};
-	}
-
-	const tier: PermissionTier = options.permissionTier ?? project.config.permission ?? globalSettings.defaultPermission;
-	const thinkingLevel: ThinkingLevel = options.thinkingLevel ?? globalSettings.defaultThinkingLevel;
-	const subagentManager = new SubagentManager();
-
-	const handle = await createYoopSession({
-		project,
-		sessionFile: options.sessionFile ?? undefined,
-		getPromptState: () =>
-			readProjectPromptState(
-				project.root,
-				project.themeFile,
-				project.config.mainPrompt,
-				project.config.modules,
-				project.config.moduleOptions ?? {},
-				globalSettings,
-			),
-		getPermissionState: () => ({ tier }),
-		onConfirmWrite: async () => false,
-		subagentManager,
-		modelRuntime: rt.modelRuntime,
-		model,
-		thinkingLevel,
-	});
-
-	runHooksForEvent(
-		{ event: "session_start", projectRoot: project.root, sessionId: handle.sessionId },
-		{ permissionTier: tier },
-	);
+	const warnings: string[] = [];
+	let handle: YoopSessionHandle | null = null;
+	let subagentManager: SubagentManager | null = null;
+	let tier: PermissionTier | null = null;
+	let projectRoot = "";
+	let sessionId = "";
+	let sessionFile: string | undefined;
+	let modelId = "";
 
 	try {
+		ensureDefaultPromptFiles();
+		ensureDefaultSkills();
+		ensureDefaultHookScripts();
+		const seedPreserved = takeSeedPreservedFiles();
+		const configWarnings = collectConfigWarnings();
+
+		const globalSettings = loadGlobalSettings();
+		const targetRoot = path.resolve(options.projectRoot);
+		if (!isYoopProject(targetRoot)) {
+			initYoopProject(targetRoot);
+		}
+		const project = loadProject(targetRoot);
+		if (!project) {
+			return { ok: false, sessionId: "", modelId: "", text: "", error: `无法加载项目：${targetRoot}` };
+		}
+		projectRoot = project.root;
+
+		const rt = await createYoopModelRuntime();
+		warnings.push(...rt.warnings, ...configWarnings);
+		if (seedPreserved.length > 0) {
+			warnings.push(`内置内容已升级；以下文件保留你的修改未覆盖：${seedPreserved.join("、")}`);
+		}
+		const available = await rt.modelRuntime.getAvailable();
+		const model =
+			matchModelBySpec(available, options.modelSpec) ?? pickInitialModel(available, globalSettings);
+		if (!model) {
+			return {
+				ok: false,
+				sessionId: "",
+				modelId: "",
+				text: "",
+				error: options.modelSpec ? `未找到指定模型：${options.modelSpec}` : "未检测到可用模型，请先配置厂商/模型",
+				...(warnings.length > 0 ? { warnings } : {}),
+			};
+		}
+		modelId = `${model.provider}/${model.id}`;
+
+		const resolvedTier: PermissionTier = options.permissionTier ?? globalSettings.defaultPermission;
+		tier = resolvedTier;
+		const thinkingLevel: ThinkingLevel = options.thinkingLevel ?? globalSettings.defaultThinkingLevel;
+		subagentManager = new SubagentManager();
+
+		handle = await createYoopSession({
+			project,
+			sessionFile: options.sessionFile ?? undefined,
+			getPromptState: () =>
+				readProjectPromptState(
+					project.themeFile,
+					project.config.mainPrompt,
+					project.config.modules,
+					project.config.moduleOptions ?? {},
+					globalSettings,
+				),
+			getPermissionState: () => ({ tier: resolvedTier }),
+			onConfirmWrite: async () => false,
+			subagentManager,
+			modelRuntime: rt.modelRuntime,
+			model,
+			thinkingLevel,
+		});
+		sessionId = handle.sessionId;
+		sessionFile = handle.session.sessionFile;
+
+		runHooksForEvent(
+			{ event: "session_start", projectRoot: project.root, sessionId: handle.sessionId },
+			{ permissionTier: resolvedTier },
+		);
+
 		await handle.session.prompt(options.prompt);
-		const text = handle.session.getLastAssistantText() || "";
 		runHooksForEvent(
 			{ event: "turn_end", projectRoot: project.root, sessionId: handle.sessionId },
-			{ permissionTier: tier },
+			{ permissionTier: resolvedTier },
 		);
+		const failure = detectAssistantFailure(handle.session);
+		if (failure) {
+			return {
+				ok: false,
+				sessionId,
+				sessionFile,
+				modelId,
+				text: "",
+				error: failure,
+				...(warnings.length > 0 ? { warnings } : {}),
+			};
+		}
+		const text = handle.session.getLastAssistantText() || "";
 		return {
 			ok: true,
-			sessionId: handle.sessionId,
-			sessionFile: handle.session.sessionFile,
-			modelId: `${model.provider}/${model.id}`,
+			sessionId,
+			sessionFile,
+			modelId,
 			text,
+			...(warnings.length > 0 ? { warnings } : {}),
 		};
 	} catch (err) {
 		return {
 			ok: false,
-			sessionId: handle.sessionId,
-			sessionFile: handle.session.sessionFile,
-			modelId: `${model.provider}/${model.id}`,
+			sessionId,
+			sessionFile,
+			modelId,
 			text: "",
 			error: err instanceof Error ? err.message : String(err),
+			...(warnings.length > 0 ? { warnings } : {}),
 		};
 	} finally {
-		runHooksForEvent(
-			{ event: "session_end", projectRoot: project.root, sessionId: handle.sessionId },
-			{ permissionTier: tier },
-		);
-		subagentManager.abortAll();
-		try {
-			handle.session.dispose();
-		} catch {
-			// ignore
+		if (handle && tier !== null) {
+			runHooksForEvent(
+				{ event: "session_end", projectRoot, sessionId: handle.sessionId },
+				{ permissionTier: tier },
+			);
+		}
+		subagentManager?.abortAll();
+		if (handle) {
+			try {
+				handle.session.dispose();
+			} catch {
+				// ignore
+			}
 		}
 	}
 }

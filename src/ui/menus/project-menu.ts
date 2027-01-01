@@ -1,5 +1,10 @@
 import path from "node:path";
-import { loadRecentProjects, resolveUserSpecialDir } from "../../core/paths.js";
+import {
+	loadRecentProjects,
+	normalizeComparablePath,
+	preloadUserSpecialDirs,
+	resolveUserSpecialDir,
+} from "../../core/paths.js";
 import { initYoopProject, isYoopProject, loadProject } from "../../core/project.js";
 import type { PiSelectItem } from "../../agent/pi-bridge.js";
 import { normalizePickedPath, pickDirectoryNative } from "../folder-picker.js";
@@ -9,10 +14,10 @@ import type { MenuContext } from "./types.js";
 async function pickDirectory(ctx: MenuContext, title: string): Promise<string | null> {
 	const mode = await ctx.overlays.selectMenu(
 		title,
-		[
-			{ value: "dialog", label: "📁 系统文件管理器选择", description: "弹出系统文件夹选择窗口" },
-			{ value: "input", label: "⌨ 手动输入路径", description: "直接输入或粘贴路径（支持 ~/...）" },
-		],
+			[
+				{ value: "dialog", label: ctx.t("projectPickDialogLabel"), description: ctx.t("projectPickDialogDesc") },
+				{ value: "input", label: ctx.t("projectPickInputLabel"), description: ctx.t("projectPickInputDesc") },
+			],
 		{ width: "68%" },
 	);
 	if (!mode) return null;
@@ -21,16 +26,16 @@ async function pickDirectory(ctx: MenuContext, title: string): Promise<string | 
 		const res = pickDirectoryNative({ title });
 		ctx.updateStatusBar();
 		if (res.ok) return res.path;
-		if (!res.cancelled) ctx.appendNotice(`打开文件管理器失败：${res.error}`, "err");
+		if (!res.cancelled) ctx.appendNotice(ctx.t("fileManagerFailed", { error: res.error }), "err");
 		return null;
 	}
 
 	const raw = await ctx.overlays.promptTextInput(title, {
-		subtitle: "直接输入或粘贴路径（支持 ~/...，自动去掉引号）",
+		subtitle: ctx.t("projectPathInputSubtitle"),
 	});
 	const normalized = normalizePickedPath(raw);
 	if (raw !== null && !normalized) {
-		ctx.appendNotice("路径为空", "warn");
+		ctx.appendNotice(ctx.t("pathEmpty"), "warn");
 	}
 	return normalized;
 }
@@ -40,11 +45,14 @@ export async function pickOrCreateProject(
 	options: { mandatory?: boolean } = {},
 ): Promise<boolean> {
 	const mandatory = Boolean(options.mandatory);
+	await preloadUserSpecialDirs();
+	const desktopDir = resolveUserSpecialDir("desktop");
+	const documentsDir = resolveUserSpecialDir("documents");
 	while (true) {
 		const cwd = path.resolve(process.cwd());
 		const cwdIsProject = isYoopProject(cwd);
 		const recent = loadRecentProjects().filter(
-			(p) => !cwdIsProject || path.resolve(p).toLowerCase() !== cwd.toLowerCase(),
+			(p) => !cwdIsProject || normalizeComparablePath(p) !== normalizeComparablePath(cwd),
 		);
 
 		const items: Array<PiSelectItem<string>> = [];
@@ -62,12 +70,12 @@ export async function pickOrCreateProject(
 			{
 				value: "__create_desktop__",
 				label: ctx.t("newDesktop"),
-				description: shortPath(resolveUserSpecialDir("desktop")),
+				description: shortPath(desktopDir),
 			},
 			{
 				value: "__create_docs__",
 				label: ctx.t("newDocs"),
-				description: shortPath(resolveUserSpecialDir("documents")),
+				description: shortPath(documentsDir),
 			},
 			{ value: "__create_custom__", label: ctx.t("newCustom") },
 			{ value: "__open_custom__", label: ctx.t("openDir") },
@@ -89,11 +97,11 @@ export async function pickOrCreateProject(
 		if (!choice) return false;
 
 		if (choice === "__create_desktop__" || choice === "__create_docs__") {
-			const base = resolveUserSpecialDir(choice === "__create_desktop__" ? "desktop" : "documents");
+			const base = choice === "__create_desktop__" ? desktopDir : documentsDir;
 			const name = await ctx.overlays.promptTextInput(ctx.t("projectName"), { subtitle: base });
 			if (!name) continue;
 			const root = path.join(base, name);
-			initYoopProject(root, { name, permission: ctx.globalSettings.defaultPermission });
+			initYoopProject(root, { name });
 			const loaded = loadProject(root);
 			if (loaded) {
 				ctx.setProject(loaded);
@@ -108,7 +116,7 @@ export async function pickOrCreateProject(
 			const name = await ctx.overlays.promptTextInput(ctx.t("projectName"), { subtitle: parentDir });
 			if (!name) continue;
 			const root = path.join(path.resolve(parentDir), name);
-			initYoopProject(root, { name, permission: ctx.globalSettings.defaultPermission });
+			initYoopProject(root, { name });
 			const loaded = loadProject(root);
 			if (loaded) {
 				ctx.setProject(loaded);
@@ -118,7 +126,7 @@ export async function pickOrCreateProject(
 		}
 
 		if (choice === "__init_cwd__") {
-			initYoopProject(cwd, { permission: ctx.globalSettings.defaultPermission });
+			initYoopProject(cwd);
 			const loaded = loadProject(cwd);
 			if (loaded) {
 				ctx.setProject(loaded);
@@ -131,7 +139,7 @@ export async function pickOrCreateProject(
 			const abs = await pickDirectory(ctx, ctx.t("projectPath"));
 			if (!abs) continue;
 			if (!isYoopProject(abs)) {
-				initYoopProject(abs, { permission: ctx.globalSettings.defaultPermission });
+				initYoopProject(abs);
 			}
 			const loaded = loadProject(abs);
 			if (loaded) {

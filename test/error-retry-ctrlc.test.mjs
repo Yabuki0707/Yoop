@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 const { bindAppShortcuts } = await import("../dist/ui/ctrl-c.js");
 const { classifyProviderError, SessionStreamController } = await import("../dist/ui/session-events.js");
 const { retryLastTurn } = await import("../dist/agent/retry.js");
+const { t } = await import("../dist/core/i18n.js");
+const zhT = (key, vars) => t("zh-CN", key, vars);
 
 function makeFakeTui() {
 	const added = [];
@@ -81,22 +83,22 @@ test("bindAppShortcuts ignores Ctrl+C completely; Esc aborts when busy and Ctrl+
 });
 
 test("classifyProviderError detects content filter, auth, rate limit, and network errors", () => {
-	const sens = classifyProviderError("Output data may contain inappropriate content / data_inspection_failed");
+	const sens = classifyProviderError("Output data may contain inappropriate content / data_inspection_failed", zhT);
 	assert.ok(sens && sens.includes("敏感词"));
 
-	const auth = classifyProviderError("401 Unauthorized: invalid_api_key");
+	const auth = classifyProviderError("401 Unauthorized: invalid_api_key", zhT);
 	assert.ok(auth && auth.includes("鉴权"));
 
-	const rate = classifyProviderError("429 Too Many Requests: insufficient_balance 1113");
+	const rate = classifyProviderError("429 Too Many Requests: insufficient_balance 1113", zhT);
 	assert.ok(rate && rate.includes("限流"));
 
-	const net = classifyProviderError("fetch failed: ECONNREFUSED 127.0.0.1:11434");
+	const net = classifyProviderError("fetch failed: ECONNREFUSED 127.0.0.1:11434", zhT);
 	assert.ok(net && net.includes("网络"));
 
-	assert.equal(classifyProviderError("some completely unknown error"), null);
+	assert.equal(classifyProviderError("some completely unknown error", zhT), null);
 });
 
-test("SessionStreamController renders explicit error card on assistant error and reports auto_retry events", () => {
+test("SessionStreamController defers error card until auto-retry outcome is final", () => {
 	const { added, transcript, tuiLib, tui, toolCards } = makeFakeTui();
 	const statuses = [];
 	const notices = [];
@@ -106,7 +108,7 @@ test("SessionStreamController renders explicit error card on assistant error and
 		tui,
 		transcript,
 		toolCards,
-		(k) => k,
+		zhT,
 		(s) => statuses.push(s),
 		(msg, level) => notices.push([level, msg]),
 		(err) => errors.push(err),
@@ -117,18 +119,12 @@ test("SessionStreamController renders explicit error card on assistant error and
 	assert.equal(errors.length, 0);
 	assert.equal(added.length, 0);
 
-	// Error message_end MUST render visible card with raw error, hint, and /retry
-	ctrl.handleEvent({
-		type: "message_end",
-		message: { role: "assistant", stopReason: "error", errorMessage: "data_inspection_failed: sensitive content" },
-	});
-	assert.equal(errors.length, 1);
-	const rendered = added.flatMap((c) => c.render(80)).join("\n");
-	assert.ok(rendered.includes("模型请求失败"));
-	assert.ok(rendered.includes("data_inspection_failed"));
-	assert.ok(rendered.includes("敏感词"));
-	assert.ok(rendered.includes("/retry"));
-	assert.ok(rendered.includes("/model"));
+	// Retryable failure: message_end(error) is only stashed while Pi may auto-retry
+	ctrl.handleEvent({ type: "message_end", message: { role: "assistant", stopReason: "error", errorMessage: "429 rate limit" } });
+	assert.equal(added.length, 0, "error card must wait for the retry outcome");
+	assert.equal(errors.length, 0);
+	ctrl.handleEvent({ type: "agent_end", willRetry: true });
+	assert.equal(added.length, 0);
 
 	// auto_retry_start updates status and emits notice
 	ctrl.handleEvent({
@@ -141,70 +137,113 @@ test("SessionStreamController renders explicit error card on assistant error and
 	assert.ok(statuses.at(-1).includes("1/3"));
 	assert.ok(notices.at(-1)[1].includes("1/3"));
 
-	// auto_retry_end failure emits concise notice
-	ctrl.handleEvent({ type: "auto_retry_end", success: false, attempt: 3, finalError: "429 rate limit" });
+	// Retry succeeds: no permanent error card must remain
+	ctrl.handleEvent({ type: "message_end", message: { role: "assistant", stopReason: "stop" } });
+	ctrl.handleEvent({ type: "auto_retry_end", success: true, attempt: 1 });
+	assert.equal(added.length, 0, "successful retry must not leave an error card");
+	assert.equal(errors.length, 0);
+
+	// Non-retryable failure: message_end(error) + agent_end(willRetry:false) renders card exactly once
+	ctrl.handleEvent({
+		type: "message_end",
+		message: { role: "assistant", stopReason: "error", errorMessage: "data_inspection_failed: sensitive content" },
+	});
+	assert.equal(added.length, 0);
+	ctrl.handleEvent({ type: "agent_end", willRetry: false });
+	assert.equal(errors.length, 1);
+	const rendered = added.flatMap((c) => c.render(80)).join("\n");
+	assert.ok(rendered.includes("模型请求失败"));
+	assert.ok(rendered.includes("data_inspection_failed"));
+	assert.ok(rendered.includes("敏感词"));
+	assert.ok(rendered.includes("/retry"));
+	assert.ok(rendered.includes("/model"));
+
+	// Retries exhausted: final failed attempt renders one card; auto_retry_end only adds notice
+	const cardsBeforeExhausted = added.length;
+	ctrl.handleEvent({ type: "message_end", message: { role: "assistant", stopReason: "error", errorMessage: "502 bad gateway" } });
+	ctrl.handleEvent({ type: "agent_end", willRetry: true });
+	ctrl.handleEvent({ type: "auto_retry_start", attempt: 1, maxAttempts: 1, delayMs: 1000, errorMessage: "502 bad gateway" });
+	ctrl.handleEvent({ type: "message_end", message: { role: "assistant", stopReason: "error", errorMessage: "502 bad gateway" } });
+	ctrl.handleEvent({ type: "agent_end", willRetry: false });
+	assert.equal(errors.length, 2);
+	const cardsAfterFinal = added.length;
+	assert.ok(cardsAfterFinal > cardsBeforeExhausted);
+	ctrl.handleEvent({ type: "auto_retry_end", success: false, attempt: 1, finalError: "502 bad gateway" });
 	assert.equal(statuses.at(-1), "");
 	assert.ok(notices.at(-1)[1].includes("/retry"));
+	assert.equal(added.length, cardsAfterFinal, "auto_retry_end must not duplicate the error card");
 });
 
-test("retryLastTurn trims trailing error/aborted assistant messages and calls continue, or falls back to prompt", async () => {
-	// Case 1: trailing error assistant message -> replaceMessages + continue (no duplicate user message)
-	let replaced = null;
-	let continued = false;
-	let prompted = null;
-	const s1 = {
-		agent: {
-			state: {
-				messages: [
-					{ role: "user" },
-					{ role: "assistant", stopReason: "error" },
-				],
+test("retryLastTurn omits trailing failed assistant via session context edit, or reprompts the session's own last user message", async () => {
+	const makeSession = ({ failed = "error", messages } = {}) => {
+		const entries = [
+			{ id: "u1", type: "message", message: { role: "user", content: [{ type: "text", text: "请继续" }] } },
+			...(failed ? [{ id: "a1", type: "message", message: { role: "assistant", stopReason: failed, content: [] } }] : []),
+		];
+		const edits = [];
+		let projection = messages ?? entries.map((e) => e.message);
+		const state = { messages: projection.slice() };
+		const continued = [];
+		const prompted = [];
+		const session = {
+			sessionManager: {
+				getBranch: () => entries,
+				appendContextEdit(targetId, replacement) {
+					edits.push({ targetId, replacement });
+					projection = projection.slice(0, projection.length - 1);
+					return `edit-${edits.length}`;
+				},
+				buildSessionProjection: () => ({ entries: [], messages: projection.slice() }),
 			},
-			replaceMessages(m) { replaced = m; },
-			async continue() { continued = true; },
-		},
-		async prompt(text) { prompted = text; },
+			agent: {
+				state,
+				async continue() {
+					continued.push(state.messages.map((m) => m.role));
+				},
+			},
+			get messages() {
+				return state.messages;
+			},
+			async prompt(text) {
+				prompted.push(text);
+			},
+		};
+		return { session, edits, continued, prompted };
 	};
-	const r1 = await retryLastTurn(s1, "再试一次");
+
+	// Case 1: trailing error assistant message -> omit via appendContextEdit, refresh state, continue
+	const c1 = makeSession({ failed: "error" });
+	const r1 = await retryLastTurn(c1.session);
 	assert.equal(r1.ok, true);
 	assert.equal(r1.mode, "continue");
-	assert.equal(replaced.length, 1);
-	assert.equal(replaced[0].role, "user");
-	assert.equal(continued, true);
-	assert.equal(prompted, null);
+	assert.deepEqual(c1.edits, [{ targetId: "a1", replacement: null }]);
+	assert.deepEqual(c1.continued, [["user"]]);
+	assert.deepEqual(c1.prompted, []);
 
-	// Case 2: trailing aborted assistant message
-	let replaced2 = null;
-	const s2 = {
-		agent: {
-			state: {
-				messages: [
-					{ role: "user" },
-					{ role: "assistant", stopReason: "aborted" },
-				],
-			},
-			replaceMessages(m) { replaced2 = m; },
-			async continue() {},
-		},
-		async prompt() {},
-	};
-	const r2 = await retryLastTurn(s2, "hello");
+	// Case 2: trailing aborted assistant message behaves the same
+	const c2 = makeSession({ failed: "aborted" });
+	const r2 = await retryLastTurn(c2.session);
 	assert.equal(r2.ok, true);
 	assert.equal(r2.mode, "continue");
-	assert.equal(replaced2.length, 1);
+	assert.deepEqual(c2.edits, [{ targetId: "a1", replacement: null }]);
+	assert.deepEqual(c2.continued, [["user"]]);
 
-	// Case 3: no failed assistant tail -> falls back to session.prompt(lastUserPrompt)
-	let prompted3 = null;
-	const s3 = {
-		agent: { state: { messages: [] } },
-		async prompt(text) { prompted3 = text; },
-	};
-	const r3 = await retryLastTurn(s3, "上一条请求");
+	// Case 3: no failed tail -> re-prompt the last user message from the session itself
+	const c3 = makeSession({ failed: null });
+	const r3 = await retryLastTurn(c3.session);
 	assert.equal(r3.ok, true);
 	assert.equal(r3.mode, "reprompt");
-	assert.equal(prompted3, "上一条请求");
+	assert.deepEqual(c3.prompted, ["请继续"]);
 
-	// Case 4: nothing to retry
-	const r4 = await retryLastTurn(s3, null);
+	// Case 4: empty session (e.g. after /new) has nothing to retry — no stale prompt from another session
+	const c4 = makeSession({ failed: null, messages: [] });
+	const r4 = await retryLastTurn(c4.session);
 	assert.equal(r4.ok, false);
+	assert.equal(r4.reason, "无可重试的请求");
+	assert.deepEqual(c4.prompted, []);
+
+	// Case 5: session without any user message has nothing to retry
+	const c5 = makeSession({ failed: null, messages: [{ role: "assistant", stopReason: "stop", content: [{ type: "text", text: "hi" }] }] });
+	const r5 = await retryLastTurn(c5.session);
+	assert.equal(r5.ok, false);
 });

@@ -18,6 +18,12 @@ function escapePsSingle(str) {
 
 const dryRun = process.env.YOOP_HOOK_NOTIFY_DRY_RUN === "1";
 
+function spawnBackground(command, args, options = {}) {
+	const child = spawn(command, args, { detached: true, stdio: "ignore", ...options });
+	child.on("error", () => {});
+	child.unref();
+}
+
 try {
 	if (dryRun) {
 		// skip OS side effects in automated tests
@@ -34,19 +40,14 @@ try {
 					"Start-Sleep -Milliseconds 4000;",
 					"$n.Dispose()",
 				].join(" ");
-		const child = spawn("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", ps], {
-			detached: true,
-			stdio: "ignore",
+		spawnBackground("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", ps], {
 			windowsHide: true,
 		});
-		child.unref();
 	} else if (process.platform === "darwin") {
 		const script = `display notification "${message.replace(/"/g, '\\"')}" with title "${title.replace(/"/g, '\\"')}" sound name "Glass"`;
-		const child = spawn("osascript", ["-e", script], { detached: true, stdio: "ignore" });
-		child.unref();
+		spawnBackground("osascript", ["-e", script]);
 	} else if (!soundOnly) {
-		const child = spawn("notify-send", [title, message], { detached: true, stdio: "ignore" });
-		child.unref();
+		spawnBackground("notify-send", [title, message]);
 	}
 } catch {
 	// ignore notification failures

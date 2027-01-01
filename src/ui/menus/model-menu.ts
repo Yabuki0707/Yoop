@@ -1,7 +1,7 @@
 import { formatModelLabel } from "../../core/model-slots.js";
-import { saveGlobalSettings } from "../../core/paths.js";
+import { updateGlobalSettings } from "../../core/paths.js";
+import { importFromPiAgent } from "../../core/pi-import.js";
 import { PERMISSION_TIERS } from "../../core/permissions.js";
-import { saveProjectConfig } from "../../core/project.js";
 import { getModelSizeHint } from "../../core/prompts.js";
 import type { ModelRef, PermissionTier, ThinkingLevel } from "../../core/types.js";
 import { runProviderMenu } from "./provider-menu.js";
@@ -58,20 +58,21 @@ export async function runModelMenu(ctx: MenuContext): Promise<void> {
 		const mainDesc = curMain ? formatModelLabel(curMain.provider, curMain.id) : ctx.t("noModel");
 		const subDesc = ctx.globalSettings.subagentModel
 			? formatModelLabel(ctx.globalSettings.subagentProvider, ctx.globalSettings.subagentModel)
-			: "跟随主 Agent";
+			: ctx.t("followMainAgent");
 		const fbDesc = ctx.globalSettings.fallbackModel
 			? formatModelLabel(ctx.globalSettings.fallbackProvider, ctx.globalSettings.fallbackModel)
-			: "未设置";
+			: ctx.t("notSet");
 
 		const slotItems = [
-			{ value: "main", label: "主 Agent 模型", description: mainDesc },
-			{ value: "subagent", label: "默认子代理模型", description: subDesc },
-			{ value: "fallback", label: "备用模型（接力 / 防卡审）", description: fbDesc },
-			{ value: "providers", label: "⚙ 管理厂商 / API 预设 (18 家)", description: "添加密钥 / 订阅 / 本地 / 网关" },
+			{ value: "main", label: ctx.t("mainModelLabel"), description: mainDesc },
+			{ value: "subagent", label: ctx.t("defaultSubagentModelLabel"), description: subDesc },
+			{ value: "fallback", label: ctx.t("fallbackModelLabel"), description: fbDesc },
+			{ value: "import-pi", label: ctx.t("importPiLabel"), description: ctx.t("importPiDesc") },
+			{ value: "providers", label: ctx.t("manageProvidersLabel"), description: ctx.t("manageProvidersDesc") },
 		];
 
 		const slot = await ctx.overlays.selectMenu(ctx.t("model"), slotItems, {
-			subtitle: `当前主模型：${mainDesc}`,
+			subtitle: ctx.t("currentMainModelSubtitle", { model: mainDesc }),
 			initialIndex: lastIdx,
 		});
 		if (!slot) return;
@@ -82,16 +83,40 @@ export async function runModelMenu(ctx: MenuContext): Promise<void> {
 			continue;
 		}
 
+		if (slot === "import-pi") {
+			const res = importFromPiAgent();
+			for (const warning of res.warnings) ctx.appendNotice(warning, "warn");
+			const added = res.authAdded.length + res.modelsAdded.length;
+			const skipped = res.authSkipped.length + res.modelsSkipped.length;
+			if (added > 0) {
+				const skippedPart = skipped > 0 ? ctx.t("piImportSkippedSuffix", { n: skipped }) : "";
+				ctx.appendNotice(
+					ctx.t("piImportSuccess", { auth: res.authAdded.length, models: res.modelsAdded.length, skipped: skippedPart }),
+					"ok",
+				);
+				try {
+					await modelRuntime.refresh?.({ allowNetwork: false });
+				} catch (err) {
+					ctx.appendNotice(ctx.t("runtimeRefreshFailed", { error: err instanceof Error ? err.message : String(err) }), "warn");
+				}
+				ctx.setAvailableModels([...(await modelRuntime.getAvailable())]);
+				ctx.updateStatusBar();
+			} else if (skipped > 0) {
+				ctx.appendNotice(ctx.t("piImportAllExist", { n: skipped }), "info");
+			}
+			continue;
+		}
+
 		if (slot === "main") {
-			const picked = await pickModelItem(ctx, "选择主 Agent 模型", mainDesc, models);
+			const picked = await pickModelItem(ctx, ctx.t("pickMainModelTitle"), mainDesc, models);
 			if (!picked) continue;
 			const target = findPickedModel(models, picked);
 			if (!target) continue;
 			await agentHandle.session.setModel(target);
 			ctx.globalSettings.defaultProvider = target.provider;
 			ctx.globalSettings.defaultModel = target.id;
-			saveGlobalSettings(ctx.globalSettings);
-			ctx.appendNotice(`主 Agent 模型：${target.provider}/${target.id}`, "ok");
+			updateGlobalSettings({ defaultProvider: target.provider, defaultModel: target.id });
+			ctx.appendNotice(ctx.t("mainModelNotice", { provider: target.provider, id: target.id }), "ok");
 			const hint = getModelSizeHint(target);
 			if (hint) ctx.appendNotice(hint, "warn");
 			ctx.updateStatusBar();
@@ -99,48 +124,48 @@ export async function runModelMenu(ctx: MenuContext): Promise<void> {
 		}
 
 		if (slot === "subagent") {
-			const picked = await pickModelItem(ctx, "选择默认子代理模型", subDesc, models, {
+			const picked = await pickModelItem(ctx, ctx.t("pickSubagentModelTitle"), subDesc, models, {
 				value: "__follow__",
-				label: "↺ 跟随主 Agent",
-				description: "清除独立设置，始终与主 Agent 一致",
+				label: ctx.t("followMainAgentOption"),
+				description: ctx.t("followMainAgentDesc"),
 			});
 			if (!picked) continue;
 			if (picked === "__follow__") {
 				ctx.globalSettings.subagentProvider = undefined;
 				ctx.globalSettings.subagentModel = undefined;
-				saveGlobalSettings(ctx.globalSettings);
-				ctx.appendNotice("默认子代理模型：跟随主 Agent", "ok");
+				updateGlobalSettings({ subagentProvider: undefined, subagentModel: undefined });
+				ctx.appendNotice(ctx.t("subagentFollowNotice"), "ok");
 				continue;
 			}
 			const target = findPickedModel(models, picked);
 			if (!target) continue;
 			ctx.globalSettings.subagentProvider = target.provider;
 			ctx.globalSettings.subagentModel = target.id;
-			saveGlobalSettings(ctx.globalSettings);
-			ctx.appendNotice(`默认子代理模型：${target.provider}/${target.id}`, "ok");
+			updateGlobalSettings({ subagentProvider: target.provider, subagentModel: target.id });
+			ctx.appendNotice(ctx.t("subagentModelNotice", { provider: target.provider, id: target.id }), "ok");
 			continue;
 		}
 
 		if (slot === "fallback") {
-			const picked = await pickModelItem(ctx, "选择备用模型（/retry fallback）", fbDesc, models, {
+			const picked = await pickModelItem(ctx, ctx.t("pickFallbackModelTitle"), fbDesc, models, {
 				value: "__clear__",
-				label: "✕ 清除备用模型",
-				description: "停用备用模型接力",
+				label: ctx.t("clearFallbackOption"),
+				description: ctx.t("clearFallbackDesc"),
 			});
 			if (!picked) continue;
 			if (picked === "__clear__") {
 				ctx.globalSettings.fallbackProvider = undefined;
 				ctx.globalSettings.fallbackModel = undefined;
-				saveGlobalSettings(ctx.globalSettings);
-				ctx.appendNotice("已清除备用模型", "ok");
+				updateGlobalSettings({ fallbackProvider: undefined, fallbackModel: undefined });
+				ctx.appendNotice(ctx.t("fallbackClearedNotice"), "ok");
 				continue;
 			}
 			const target = findPickedModel(models, picked);
 			if (!target) continue;
 			ctx.globalSettings.fallbackProvider = target.provider;
 			ctx.globalSettings.fallbackModel = target.id;
-			saveGlobalSettings(ctx.globalSettings);
-			ctx.appendNotice(`备用模型：${target.provider}/${target.id}`, "ok");
+			updateGlobalSettings({ fallbackProvider: target.provider, fallbackModel: target.id });
+			ctx.appendNotice(ctx.t("fallbackModelNotice", { provider: target.provider, id: target.id }), "ok");
 		}
 	}
 }
@@ -166,8 +191,8 @@ export async function runThinkingMenu(ctx: MenuContext): Promise<void> {
 	const level = picked as ThinkingLevel;
 	agentHandle.session.setThinkingLevel(level);
 	ctx.globalSettings.defaultThinkingLevel = level;
-	saveGlobalSettings(ctx.globalSettings);
-	ctx.appendNotice(`${ctx.t("thinkingLevel")}：${level}`, "ok");
+	updateGlobalSettings({ defaultThinkingLevel: level });
+	ctx.appendNotice(ctx.t("settingValueNotice", { label: ctx.t("thinkingLevel"), value: level }), "ok");
 	ctx.updateStatusBar();
 }
 
@@ -178,16 +203,16 @@ export async function runModeMenu(ctx: MenuContext): Promise<void> {
 	const items = PERMISSION_TIERS.map((tItem) => ({
 		value: tItem.id,
 		label: `${tItem.id === curTier ? "● " : "  "}${ctx.permLabel(tItem.id)}`,
-		description: tItem.description,
+		description: ctx.t(`permDesc_${tItem.id}`),
 	}));
 	const picked = await ctx.overlays.selectMenu(ctx.t("permission"), items, {
 		subtitle: project.config.name,
 	});
 	if (!picked) return;
 	const tier = picked as PermissionTier;
-	project.config.permission = tier;
-	saveProjectConfig(project.root, project.config);
+	ctx.globalSettings.defaultPermission = tier;
+	updateGlobalSettings({ defaultPermission: tier });
 	ctx.getAgentHandle()?.syncTools();
-	ctx.appendNotice(`${ctx.t("permission")}：${ctx.permLabel(tier)}`, "ok");
+	ctx.appendNotice(ctx.t("settingValueNotice", { label: ctx.t("permission"), value: ctx.permLabel(tier) }), "ok");
 	ctx.updateStatusBar();
 }

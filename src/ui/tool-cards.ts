@@ -7,6 +7,8 @@ import type {
 	PiTuiAltScreen,
 	PiTuiModule,
 } from "../agent/pi-bridge.js";
+import { FILE_FINGERPRINT_PREFIX, FILE_FINGERPRINT_UPDATED_PREFIX } from "../core/fingerprint.js";
+import type { TranslateFn } from "../core/i18n.js";
 import { c, shortPath, toolErrorBg, toolPendingBg, toolSuccessBg } from "./theme.js";
 
 interface ToolCard {
@@ -29,6 +31,7 @@ export class ToolCardController {
 		private readonly tui: PiTuiAltScreen,
 		private readonly transcript: PiContainer,
 		private readonly getProjectRoot: () => string | null,
+		private readonly t: TranslateFn,
 	) {}
 
 	private formatDisplayPath(rawPath: unknown): string {
@@ -84,15 +87,15 @@ export class ToolCardController {
 		}
 		if (lower === "ask_form" || lower === "ask_poll") {
 			const count = Array.isArray(args?.questions) ? args.questions.length : 0;
-			return `${c.toolTitle(lower)} ${c.toolArg(`${count} 题`)}`;
+			return `${c.toolTitle(lower)} ${c.toolArg(this.t("askQuestionsCount", { count }))}`;
 		}
 		if (lower === "ask_tree") {
 			const count = Array.isArray(args?.nodes) ? args.nodes.length : 0;
-			return `${c.toolTitle("ask_tree")} ${c.toolArg(`决策树 · ${count} 节点`)}`;
+			return `${c.toolTitle("ask_tree")} ${c.toolArg(this.t("askTreeLabel", { count }))}`;
 		}
 		if (lower === "ask_table") {
 			const count = Array.isArray(args?.rows) ? args.rows.length : 0;
-			const label = args?.title ? String(args.title).slice(0, 48) : `${count} 行`;
+			const label = args?.title ? String(args.title).slice(0, 48) : this.t("askTableRowsCount", { count });
 			return `${c.toolTitle("ask_table")} ${c.toolArg(label)}`;
 		}
 		return c.toolTitle(toolName);
@@ -136,11 +139,13 @@ export class ToolCardController {
 			previewLines = lines.slice(0, maxPreview).map((l) => c.toolOutput(l));
 			remaining = Math.max(0, lines.length - maxPreview);
 		} else if (lower === "read") {
-			const fpLine = [...lines].reverse().find((l) => l.startsWith("[文件指纹:"));
+			const fpLine = [...lines].reverse().find((l) => l.startsWith(FILE_FINGERPRINT_PREFIX));
 			if (fpLine) previewLines = [c.subtle(fpLine)];
-			else if (lines.length > 0) previewLines = [c.subtle(`${lines.length} 行`)];
+			else if (lines.length > 0) previewLines = [c.subtle(this.t("toolLinesCount", { count: lines.length }))];
 		} else if (lower === "write" || lower === "edit") {
-			const fpLine = [...lines].reverse().find((l) => l.startsWith("[文件指纹"));
+			const fpLine = [...lines]
+				.reverse()
+				.find((l) => l.startsWith(FILE_FINGERPRINT_PREFIX) || l.startsWith(FILE_FINGERPRINT_UPDATED_PREFIX));
 			if (fpLine) previewLines = [c.subtle(fpLine)];
 		} else if (lines.length > 0) {
 			const maxPreview = 4;

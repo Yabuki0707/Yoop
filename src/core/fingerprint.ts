@@ -1,7 +1,11 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { normalizeComparablePath } from "./paths.js";
 import type { ContentFingerprint, FileFingerprintEntry, FingerprintCheckResult } from "./types.js";
+
+export const FILE_FINGERPRINT_PREFIX = "[文件指纹:";
+export const FILE_FINGERPRINT_UPDATED_PREFIX = "[文件指纹已更新:";
 
 export function normalizeForHash(content: string | null | undefined): string {
 	return String(content ?? "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
@@ -41,8 +45,7 @@ export class FileFingerprintStore {
 	private readonly snapshots = new Map<string, FileFingerprintEntry>();
 
 	private key(filePath: string): string {
-		const abs = path.resolve(filePath);
-		return process.platform === "win32" ? abs.toLowerCase() : abs;
+		return normalizeComparablePath(filePath);
 	}
 
 	get(filePath: string): FileFingerprintEntry | null {

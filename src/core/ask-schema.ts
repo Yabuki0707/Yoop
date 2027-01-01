@@ -7,8 +7,6 @@ export const ASK_TOOL_NAMES = [
 	"ask_table",
 ] as const;
 
-export type AskToolName = (typeof ASK_TOOL_NAMES)[number];
-
 export interface AskOption {
 	label: string;
 	description?: string | undefined;

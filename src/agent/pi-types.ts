@@ -8,7 +8,6 @@ export interface PiContentPart {
 	thinking?: string | undefined;
 	thinkingSignature?: string | undefined;
 	redacted?: boolean | undefined;
-	[key: string]: unknown;
 }
 
 export interface PiSessionEntry {
@@ -23,7 +22,7 @@ export interface PiSessionEntry {
 
 export interface PiSessionProjection {
 	entries?: readonly unknown[] | undefined;
-	messages: unknown[];
+	messages: PiAgentMessage[];
 	thinkingLevel?: string | undefined;
 	model?: { provider: string; modelId: string } | null | undefined;
 }
@@ -137,7 +136,7 @@ export interface PiCompletionMessage {
 }
 
 export interface PiModelRuntime {
-	getAvailable(): Promise<ModelRef[]>;
+	getAvailable(): Promise<readonly ModelRef[]>;
 	completeSimple?(
 		model: ModelRef,
 		context: {
@@ -154,7 +153,7 @@ export interface PiModelRuntime {
 	removeRuntimeApiKey?(providerId: string): Promise<void>;
 	registerProvider?(providerId: string, config: unknown): void;
 	unregisterProvider?(providerId: string): void;
-	refresh?(): Promise<unknown>;
+	refresh?(options?: { allowNetwork?: boolean | undefined }): Promise<unknown>;
 }
 
 export interface PiSessionEvent {
@@ -163,7 +162,7 @@ export interface PiSessionEvent {
 	toolName?: string | undefined;
 	args?: Record<string, unknown> | undefined;
 	isError?: boolean | undefined;
-	result?: PiToolResult | string | undefined;
+	result?: PiToolResult | string | PiCompactionResult | undefined;
 	message?: {
 		role?: string | undefined;
 		stopReason?: string | undefined;
@@ -183,9 +182,8 @@ export interface PiSessionEvent {
 
 export interface PiAgentLike {
 	state?: {
-		messages?: ReadonlyArray<{ role?: string | undefined; stopReason?: string | undefined }> | undefined;
+		messages: PiAgentMessage[];
 	} | undefined;
-	replaceMessages?(messages: unknown[]): void;
 	continue?(): Promise<void>;
 }
 
@@ -204,7 +202,7 @@ export interface PiAgentSession {
 	setModel(model: ModelRef): Promise<void>;
 	setThinkingLevel(level: ThinkingLevel): void;
 	setActiveToolsByName(names: string[]): void;
-	getLastAssistantText(): string;
+	getLastAssistantText(): string | undefined;
 	getContextUsage?(): PiContextUsage | undefined;
 	compact?(customInstructions?: string): Promise<PiCompactionResult>;
 	getUserMessagesForForking?(): PiForkableUserMessage[];

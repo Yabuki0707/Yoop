@@ -1,4 +1,5 @@
 import { buildExternalAgentPrompt } from "../core/agent-guide.js";
+import type { TranslateFn } from "../core/i18n.js";
 import { listSkills } from "../core/skills.js";
 import { runAgentsMenu } from "./menus/agents-menu.js";
 import { runHooksMenu } from "./menus/hooks-menu.js";
@@ -34,7 +35,7 @@ export const SLASH_COMMANDS = [
 	"quit",
 ] as const;
 
-export function buildSlashAutocompleteItems(t: (key: string) => string): Array<{ name: string; description: string }> {
+export function buildSlashAutocompleteItems(t: TranslateFn): Array<{ name: string; description: string }> {
 	return SLASH_COMMANDS.map((name) => ({ name, description: t(`cmd_${name}`) }));
 }
 
@@ -61,8 +62,8 @@ export async function dispatchSlashCommand(
 	if (cmd === "quit" || cmd === "exit") return handlers.onQuit();
 	if (cmd === "help") {
 		const help = [
-			...SLASH_COMMANDS.filter((n) => n !== "help").map((n) => `- \`/${n}\`　${ctx.t(`cmd_${n}`)}`),
-			"- `/skill:<名称> [任务]`　直接调用指定 Skill",
+			...SLASH_COMMANDS.filter((n) => n !== "help").map((n) => `- \`/${n}\`  ${ctx.t(`cmd_${n}`)}`),
+			ctx.t("helpSkillLine"),
 			"",
 			ctx.t("helpKeys"),
 		].join("\n");
@@ -79,10 +80,10 @@ export async function dispatchSlashCommand(
 		const skillName = rawCmd.slice("skill:".length).trim();
 		const target = listSkills(ctx.getProject()?.root).find((s) => s.name.toLowerCase() === skillName.toLowerCase());
 		if (!target) {
-			ctx.appendNotice(`未找到 Skill：${skillName}（可用 /skills 查看全部）`, "warn");
+			ctx.appendNotice(ctx.t("skillNotFound", { name: skillName }), "warn");
 			return;
 		}
-		await handlers.onSendPrompt(buildSkillInvocationPrompt(target, argText));
+		await handlers.onSendPrompt(buildSkillInvocationPrompt(target, argText, (k, v) => ctx.t(k, v)));
 		return;
 	}
 	if (cmd === "agents" || cmd === "agent") return await runAgentsMenu(ctx);
@@ -123,5 +124,5 @@ export async function dispatchSlashCommand(
 	}
 	if (cmd === "new") return await handlers.onRestartProject(undefined);
 
-	ctx.appendNotice(`${ctx.t("unknownCmd")}：/${cmd}`, "warn");
+	ctx.appendNotice(ctx.t("unknownCmdLine", { cmd }), "warn");
 }

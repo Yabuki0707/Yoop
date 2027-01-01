@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { ensureDir, getYoopPaths } from "./paths.js";
+import { getYoopPaths } from "./paths.js";
+import { ensureDefaultPromptFiles } from "./prompt-seeding.js";
 import { getLanguageMeta } from "./i18n.js";
 import { formatSkillsPromptSection, listSkills } from "./skills.js";
 import {
@@ -11,7 +11,6 @@ import {
 	getBanWordsConfigFromModules,
 	resolveEffectiveBanWordsFromModules,
 	scanTextForBanWordHitsFromModules,
-	scanTextForBanWordsFromModules,
 } from "./ban-words.js";
 import {
 	asModuleType,
@@ -19,11 +18,12 @@ import {
 	asStringArray,
 	asTieredWords,
 	clearJsonCache,
+	clearTextCache,
 	loadJsonDirHot,
 	readIdentityJsonContent,
 	readJsonHot,
+	readTextHot,
 	saveRawPromptJsonFile,
-	seedJsonDir,
 } from "./prompt-files.js";
 import type {
 	BanWordHit,
@@ -31,50 +31,23 @@ import type {
 	EffectiveBanWords,
 	LanguageCode,
 	MainPromptPreset,
-	ModelRef,
 	ModuleDetail,
 	ModuleOptions,
 	PromptModule,
+	PromptState,
 } from "./types.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SEED_IDENTITY_FILE = path.resolve(__dirname, "..", "..", "data", "identity.json");
-const SEED_SUBAGENT_IDENTITY_FILE = path.resolve(__dirname, "..", "..", "data", "subagent-identity.json");
-const SEED_CRAFT_BASE_FILE = path.resolve(__dirname, "..", "..", "data", "craft-base.json");
-const SEED_MAIN_DIR = path.resolve(__dirname, "..", "..", "data", "main");
-const SEED_MODULES_DIR = path.resolve(__dirname, "..", "..", "data", "modules");
+export { DEFAULT_TASTE_TEMPLATE, ensureDefaultPromptFiles } from "./prompt-seeding.js";
+export { collectConfigWarnings } from "./config-warnings.js";
+export { getModelSizeHint } from "./model-hints.js";
 
-export const DEFAULT_TASTE_TEMPLATE = `# 个人喜好提示词（全局常驻，跨项目生效）
+let banPresetIdsCache: { home: string; dirMtimeMs: number; ids: Set<string> } | null = null;
 
-## 语言与节奏
-- （写下你偏好的叙述语域、句长节奏、对白味道）
-
-## 审美与留白
-- （写下你喜欢的人物质感、情绪处理与留白程度）
-
-## 个人雷点
-- （写下你最讨厌的桥段或口癖）
-
-## 参考样段（1～3 段，学节奏与口气，不抄内容）
-- （可粘贴你最喜欢的文风样段）
-`;
-
-export function ensureDefaultPromptFiles(): void {
-	const paths = getYoopPaths();
-	ensureDir(paths.promptsDir);
-	if (fs.existsSync(SEED_IDENTITY_FILE) && !fs.existsSync(paths.identityPromptFile)) {
-		fs.copyFileSync(SEED_IDENTITY_FILE, paths.identityPromptFile);
-	}
-	if (fs.existsSync(SEED_SUBAGENT_IDENTITY_FILE) && !fs.existsSync(paths.subagentIdentityPromptFile)) {
-		fs.copyFileSync(SEED_SUBAGENT_IDENTITY_FILE, paths.subagentIdentityPromptFile);
-	}
-	if (fs.existsSync(SEED_CRAFT_BASE_FILE) && !fs.existsSync(paths.craftBasePromptFile)) {
-		fs.copyFileSync(SEED_CRAFT_BASE_FILE, paths.craftBasePromptFile);
-	}
-	seedJsonDir(SEED_MAIN_DIR, paths.mainPromptsDir);
-	seedJsonDir(SEED_MODULES_DIR, paths.modulesDir);
-	if (!fs.existsSync(paths.tasteFile)) {
-		fs.writeFileSync(paths.tasteFile, DEFAULT_TASTE_TEMPLATE, "utf8");
+function readDirMtime(dir: string): number {
+	try {
+		return fs.statSync(dir).mtimeMs;
+	} catch {
+		return -1;
 	}
 }
 
@@ -167,6 +140,8 @@ export function saveModuleJson(id: string, nextObj: Record<string, unknown>): vo
 	fs.writeFileSync(tmp, `${JSON.stringify(clean, null, 2)}\n`, "utf8");
 	fs.renameSync(tmp, filePath);
 	clearJsonCache(filePath);
+	clearTextCache(filePath);
+	banPresetIdsCache = null;
 }
 
 export function saveRawModuleJson(id: string, rawJsonText: string): void {
@@ -182,6 +157,23 @@ export function getBanWordsConfig(moduleOptions: ModuleOptions = {}): BanWordsCo
 	return getBanWordsConfigFromModules(listPromptModules(), moduleOptions);
 }
 
+export function hasActiveBanWords(moduleIds: readonly string[]): boolean {
+	if (moduleIds.length === 0) return false;
+	if (moduleIds.includes("hard-ban-words")) return true;
+	ensureDefaultPromptFiles();
+	const paths = getYoopPaths();
+	const dirMtimeMs = readDirMtime(paths.modulesDir);
+	if (!banPresetIdsCache || banPresetIdsCache.home !== paths.home || banPresetIdsCache.dirMtimeMs !== dirMtimeMs) {
+		const ids = new Set(
+			listPromptModules()
+				.filter((m) => m.type === "ban-words-preset")
+				.map((m) => m.id),
+		);
+		banPresetIdsCache = { home: paths.home, dirMtimeMs, ids };
+	}
+	return moduleIds.some((id) => banPresetIdsCache!.ids.has(id));
+}
+
 export function resolveEffectiveBanWords(
 	moduleIds: readonly string[] = [],
 	moduleOptions: ModuleOptions = {},
@@ -195,14 +187,6 @@ export function scanTextForBanWordHits(
 	moduleOptions: ModuleOptions = {},
 ): BanWordHit[] {
 	return scanTextForBanWordHitsFromModules(text, listPromptModules(), moduleIds, moduleOptions);
-}
-
-export function scanTextForBanWords(
-	text: string | null | undefined,
-	moduleIds: readonly string[] = [],
-	moduleOptions: ModuleOptions = {},
-): string[] {
-	return scanTextForBanWordsFromModules(text, listPromptModules(), moduleIds, moduleOptions);
 }
 
 export { BAN_WORD_TIER_LABELS, formatBanWordHitsText, formatBanWordsListText };
@@ -246,20 +230,20 @@ export function readModuleDetail(id: string, opts: ReadModuleDetailOptions = {})
 		resolvedContent = lines.join("\n\n");
 	}
 
-	const raw = fs.existsSync(mod.filePath) ? fs.readFileSync(mod.filePath, "utf8") : "";
+	const raw = readTextHot(mod.filePath);
 	return { ...mod, raw, resolvedContent };
 }
 
 export function readTastePrompt(): string {
 	ensureDefaultPromptFiles();
-	const filePath = getYoopPaths().tasteFile;
-	if (!fs.existsSync(filePath)) return "";
-	return fs.readFileSync(filePath, "utf8").trim();
+	return readTextHot(getYoopPaths().tasteFile).trim();
 }
 
 export function saveTastePrompt(content: string): void {
 	ensureDefaultPromptFiles();
-	fs.writeFileSync(getYoopPaths().tasteFile, content, "utf8");
+	const filePath = getYoopPaths().tasteFile;
+	fs.writeFileSync(filePath, content, "utf8");
+	clearTextCache(filePath);
 }
 
 export function isSubstantiveTemplateText(text: string | null | undefined): boolean {
@@ -354,11 +338,25 @@ export function composeSystemPrompt({
 	return parts.join("\n\n---\n\n");
 }
 
-export function getModelSizeHint(model: ModelRef | null | undefined): string | null {
-	if (!model) return null;
-	const id = `${model.provider || ""}/${model.id || ""}`.toLowerCase();
-	if (/flash|mini|nano|haiku|small|tiny|\b([1-9]|1[0-4]|27|32|35)b\b|iq[23]|xxs/.test(id)) {
-		return "Flash / 小参数档，建议用「短小喂饭」并显式喂入设定";
-	}
-	return null;
+export interface ComposeSystemPromptStateOptions {
+	mainPromptId?: string | undefined;
+	projectRoot?: string | undefined;
+	isSubagent?: boolean | undefined;
+}
+
+export function composeSystemPromptForState(
+	state: PromptState,
+	options: ComposeSystemPromptStateOptions = {},
+): string {
+	return composeSystemPrompt({
+		mainPromptId: options.mainPromptId ?? state.mainPromptId,
+		moduleIds: state.moduleIds,
+		moduleOptions: state.moduleOptions,
+		defaultCotLanguage: state.defaultCotLanguage,
+		themeText: state.themeText,
+		projectRoot: options.projectRoot ?? "",
+		identityArmorBreak: state.identityArmorBreak ?? false,
+		isSubagent: options.isSubagent ?? false,
+		disabledSkills: state.disabledSkills ?? [],
+	});
 }

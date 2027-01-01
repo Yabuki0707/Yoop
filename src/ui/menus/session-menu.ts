@@ -2,12 +2,14 @@ import { exportBranchToNewSessionFile, readYoopSessionIdFromFile } from "../../a
 import { formatSessionTimestamp, listProjectSessions } from "../../agent/session-history.js";
 import { buildCompactInstructions } from "../../core/compaction.js";
 import { listActiveSessions } from "../../core/mailbox.js";
+import { buildSessionIdByFileMap } from "../../core/session-id.js";
+import type { TranslateFn } from "../../core/i18n.js";
 import { spawnYoopTerminal } from "../spawn-terminal.js";
 import type { MenuContext } from "./types.js";
 
-function compactSnippet(text: string, maxLen = 58): string {
+function compactSnippet(text: string, t: TranslateFn, maxLen = 58): string {
 	const clean = text.replace(/\s+/g, " ").trim();
-	if (!clean) return "（空）";
+	if (!clean) return t("empty");
 	return clean.length > maxLen ? `${clean.slice(0, maxLen)}…` : clean;
 }
 
@@ -23,25 +25,32 @@ export async function runResumeMenu(
 	}
 
 	const sessions = await listProjectSessions(project.root, agentHandle.sessionDir);
+	const idByFile = buildSessionIdByFileMap();
 	const activeById = new Map(listActiveSessions().map((a) => [a.sessionId, a]));
 	const currentFile = agentHandle.session.sessionFile;
 	const items = [
-		{ value: "__new__", label: "＋ 开启全新会话", description: "保留项目设定，清空对话上下文" },
+		{ value: "__new__", label: ctx.t("newSessionOption"), description: ctx.t("newSessionOptionDesc") },
 		...sessions.map((info) => {
 			const isCur = Boolean(currentFile && info.path === currentFile);
-			const yoopId = readYoopSessionIdFromFile(info.path);
+			const yoopId = readYoopSessionIdFromFile(info.path, idByFile);
 			const active = yoopId ? activeById.get(yoopId) : undefined;
-			const liveTag = active ? (active.busy ? " · 在线忙碌" : " · 在线空闲") : "";
+			const liveTag = active ? (active.busy ? ctx.t("sessionLiveBusy") : ctx.t("sessionLiveIdle")) : "";
 			const idTag = yoopId ? ` · ${yoopId}` : "";
 			const prefix = isCur ? "● " : active ? "○ " : "  ";
-			const label = `${prefix}${formatSessionTimestamp(info.modified)} · ${info.messageCount}条${idTag}${liveTag}`;
-			const desc = compactSnippet(info.name || info.firstMessage);
+			const label = ctx.t("sessionItemLabel", {
+				prefix,
+				time: formatSessionTimestamp(info.modified),
+				count: info.messageCount,
+				idTag,
+				liveTag,
+			});
+			const desc = compactSnippet(info.name || info.firstMessage, (k, v) => ctx.t(k, v));
 			return { value: info.path, label, description: desc };
 		}),
 	];
 
 	const picked = await ctx.overlays.selectMenu(ctx.t("cmd_resume"), items, {
-		subtitle: `${project.config.name}（${sessions.length} 条历史）`,
+		subtitle: ctx.t("resumeSubtitle", { name: project.config.name, count: sessions.length }),
 		searchable: true,
 		maxVisible: 12,
 	});
@@ -68,7 +77,7 @@ export async function runBranchMenu(
 
 	const messages = session.getUserMessagesForForking();
 	if (messages.length === 0) {
-		ctx.appendNotice("当前会话暂无可分支的历史节点", "warn");
+		ctx.appendNotice(ctx.t("branchNoHistory"), "warn");
 		return;
 	}
 
@@ -76,24 +85,24 @@ export async function runBranchMenu(
 		const turnNum = messages.length - revIdx;
 		return {
 			value: m.entryId,
-			label: `#${turnNum}  ${compactSnippet(m.text, 56)}`,
+			label: `#${turnNum}  ${compactSnippet(m.text, (k, v) => ctx.t(k, v), 56)}`,
 		};
 	});
 
 	const targetId = await ctx.overlays.selectMenu(ctx.t("cmd_branch"), items, {
-		subtitle: "选择要分支或回退的提问节点",
+		subtitle: ctx.t("branchPickNodeSubtitle"),
 		searchable: true,
 		maxVisible: 12,
 	});
 	if (!targetId) return;
 
 	const mode = await ctx.overlays.selectMenu(
-		"分支方式",
+		ctx.t("branchModeTitle"),
 		[
-			{ value: "new_session_window", label: "另开新会话（新终端并行）", description: "原会话不动，从该节点导出独立新会话并新开窗口" },
-			{ value: "new_session_here", label: "另开新会话（切过去）", description: "原会话完整保留在 /resume，本窗口切到新会话" },
-			{ value: "plain", label: "原地分叉重写", description: "在同一会话内回退到该节点重写" },
-			{ value: "summary", label: "保留旧线摘要后分叉", description: "用小说交接单总结被放弃分支的关键信息" },
+			{ value: "new_session_window", label: ctx.t("branchModeWindowLabel"), description: ctx.t("branchModeWindowDesc") },
+			{ value: "new_session_here", label: ctx.t("branchModeHereLabel"), description: ctx.t("branchModeHereDesc") },
+			{ value: "plain", label: ctx.t("branchModePlainLabel"), description: ctx.t("branchModePlainDesc") },
+			{ value: "summary", label: ctx.t("branchModeSummaryLabel"), description: ctx.t("branchModeSummaryDesc") },
 		],
 		{ width: "74%" },
 	);
@@ -109,25 +118,35 @@ export async function runBranchMenu(
 			});
 			if (mode === "new_session_here") {
 				await onSwitchSession(forked.sessionFile);
-				ctx.appendNotice(`已切换到新分支会话 ${forked.yoopSessionId}（原会话 ${agentHandle.sessionId} 已保留在 /resume）`, "ok");
+				ctx.appendNotice(
+					ctx.t("branchSwitchedNotice", { forked: forked.yoopSessionId, original: agentHandle.sessionId }),
+					"ok",
+				);
 				return;
 			}
-			const launch = spawnYoopTerminal({
+			const launch = await spawnYoopTerminal({
 				projectRoot: project.root,
 				sessionFile: forked.sessionFile,
+				t: (k, v) => ctx.t(k, v),
 			});
 			if (launch.ok) {
-				ctx.appendNotice(`已在新终端打开分支会话 ${forked.yoopSessionId}（可用 send_message 互相沟通）`, "ok");
+				ctx.appendNotice(ctx.t("branchOpenedNotice", { forked: forked.yoopSessionId }), "ok");
 			} else {
-				ctx.appendNotice(`分支会话 ${forked.yoopSessionId} 已创建，但未能自动弹窗：${launch.fallbackCommand}`, "warn");
+				ctx.appendNotice(
+					ctx.t("branchWindowFailed", { forked: forked.yoopSessionId, command: launch.fallbackCommand }),
+					"warn",
+				);
 			}
 		} catch (err) {
-			ctx.appendNotice(`创建分支会话失败：${err instanceof Error ? err.message : String(err)}`, "err");
+			ctx.appendNotice(
+				ctx.t("branchCreateFailed", { error: err instanceof Error ? err.message : String(err) }),
+				"err",
+			);
 		}
 		return;
 	}
 
-	ctx.appendNotice(mode === "summary" ? "正在整理旧分支摘要并切换分支…" : "正在切换分支…", "info");
+	ctx.appendNotice(mode === "summary" ? ctx.t("branchSummarizing") : ctx.t("branchSwitching"), "info");
 	try {
 		const res = await session.navigateTree(
 			targetId,
@@ -140,13 +159,16 @@ export async function runBranchMenu(
 				: { summarize: false },
 		);
 		if (res.cancelled || res.aborted) {
-			ctx.appendNotice("已取消分支切换", "warn");
+			ctx.appendNotice(ctx.t("branchSwitchCancelled"), "warn");
 			return;
 		}
 		onAfterBranch(res.editorText);
-		ctx.appendNotice(mode === "summary" ? "已切到新分支（保留旧线摘要）" : "已切到新分支，可直接修改重写", "ok");
+		ctx.appendNotice(mode === "summary" ? ctx.t("branchSwitchedSummary") : ctx.t("branchSwitchedPlain"), "ok");
 	} catch (err) {
-		ctx.appendNotice(`分支切换失败：${err instanceof Error ? err.message : String(err)}`, "err");
+		ctx.appendNotice(
+			ctx.t("branchSwitchFailed", { error: err instanceof Error ? err.message : String(err) }),
+			"err",
+		);
 	}
 }
 
@@ -163,18 +185,25 @@ export async function runBtwAction(ctx: MenuContext, initialPrompt: string): Pro
 			projectRoot: project.root,
 			sessionDir: agentHandle.sessionDir,
 		});
-		const launch = spawnYoopTerminal({
+		const launch = await spawnYoopTerminal({
 			projectRoot: project.root,
 			sessionFile: forked.sessionFile,
 			initialPrompt: initialPrompt || undefined,
+			t: (k, v) => ctx.t(k, v),
 		});
 		if (launch.ok) {
-			const tail = initialPrompt ? "并已传入首句问题" : "可直接提问或并行处理";
-			ctx.appendNotice(`已在新终端打开旁路会话 ${forked.yoopSessionId}（${tail}）`, "ok");
+			const tail = initialPrompt ? ctx.t("btwPromptIncluded") : ctx.t("btwReady");
+			ctx.appendNotice(ctx.t("btwOpenedNotice", { forked: forked.yoopSessionId, tail }), "ok");
 		} else {
-			ctx.appendNotice(`旁路会话 ${forked.yoopSessionId} 已创建，但未能自动弹窗：${launch.fallbackCommand}`, "warn");
+			ctx.appendNotice(
+				ctx.t("btwWindowFailed", { forked: forked.yoopSessionId, command: launch.fallbackCommand }),
+				"warn",
+			);
 		}
 	} catch (err) {
-		ctx.appendNotice(`创建旁路会话失败：${err instanceof Error ? err.message : String(err)}`, "err");
+		ctx.appendNotice(
+			ctx.t("btwCreateFailed", { error: err instanceof Error ? err.message : String(err) }),
+			"err",
+		);
 	}
 }

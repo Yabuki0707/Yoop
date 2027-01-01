@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { formatCompactionFailure } from "../dist/core/compaction.js";
+import { t } from "../dist/core/i18n.js";
 import { executeCompactAction } from "../dist/ui/session-actions.js";
 import { SessionStreamController } from "../dist/ui/session-events.js";
+
+const zhT = (key, vars) => t("zh-CN", key, vars);
 
 test("formatCompactionFailure maps Pi compaction errors to concise Chinese notices", () => {
 	assert.deepEqual(
@@ -35,6 +38,7 @@ test("executeCompactAction catches compaction errors without propagating to runB
 	await executeCompactAction({
 		session,
 		extra: "",
+		t: zhT,
 		setStatusText() {},
 		appendNotice(msg, level) {
 			notices.push({ msg, level });
@@ -63,6 +67,7 @@ test("executeCompactAction still reports successful compaction summary", async (
 	await executeCompactAction({
 		session,
 		extra: "",
+		t: zhT,
 		setStatusText() {},
 		appendNotice(msg, level) {
 			notices.push({ msg, level });
@@ -85,7 +90,7 @@ test("SessionStreamController skips duplicate manual compaction_end error and fo
 		{ requestRender() {} },
 		{ addChild() {} },
 		{ startTool() {}, finishTool() {} },
-		(k) => k,
+		zhT,
 		() => {},
 		(msg, level) => notices.push({ msg, level }),
 	);

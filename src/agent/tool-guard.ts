@@ -1,13 +1,15 @@
 import path from "node:path";
 import type { CheckpointStore } from "../core/checkpoints.js";
-import { previewMutationDiff, type DiffPreviewResult } from "../core/diff.js";
-import type { FileFingerprintStore } from "../core/fingerprint.js";
+import { getMutationPayloadText, previewMutationDiff, type DiffPreviewResult } from "../core/diff.js";
+import { invalidateProjectFileIndex } from "../core/file-index.js";
+import { FILE_FINGERPRINT_PREFIX, FILE_FINGERPRINT_UPDATED_PREFIX, type FileFingerprintStore } from "../core/fingerprint.js";
 import { runHooksForEvent } from "../core/hooks.js";
 import { evaluateToolPermission, resolveToolPath } from "../core/permissions.js";
 import { isPathInside } from "../core/project.js";
-import { resolveEffectiveBanWords, scanTextForBanWordHits, formatBanWordHitsText } from "../core/prompts.js";
+import { scanTextForBanWordHitsWithEffective } from "../core/ban-words.js";
+import { formatBanWordHitsText, hasActiveBanWords, resolveEffectiveBanWords } from "../core/prompts.js";
 import { getAllowedSkillReadRoots } from "../core/skills.js";
-import type { PermissionState, PromptState } from "../core/types.js";
+import type { EffectiveBanWords, PermissionState, PromptState } from "../core/types.js";
 import type {
 	PiContentPart,
 	PiExtensionApi,
@@ -50,10 +52,10 @@ export interface ToolGuardContext {
 	onBanWordsWarning?: ((ev: BanWordsWarningEvent) => void) | undefined;
 }
 
-function getMutationPayloadText(toolName: string, input: Record<string, unknown> | undefined): string {
-	if (!input) return "";
-	const raw = toolName === "write" ? input.content : input.newText;
-	return typeof raw === "string" ? raw : String(raw ?? "");
+function resolveBanWordsForGuard(ps: PromptState): EffectiveBanWords | null {
+	if (!hasActiveBanWords(ps.moduleIds)) return null;
+	const eff = resolveEffectiveBanWords(ps.moduleIds, ps.moduleOptions);
+	return eff.isEnabled ? eff : null;
 }
 
 export async function evaluateToolCallGuard(
@@ -86,10 +88,10 @@ export async function evaluateToolCallGuard(
 		}
 
 		const ps = ctx.getPromptState();
-		const banEff = resolveEffectiveBanWords(ps.moduleIds, ps.moduleOptions);
-		if (banEff.isEnabled && banEff.onWriteAction === "reject") {
+		const banEff = resolveBanWordsForGuard(ps);
+		if (banEff && banEff.onWriteAction === "reject") {
 			const payloadText = getMutationPayloadText(toolName, event.input);
-			const hits = scanTextForBanWordHits(payloadText, ps.moduleIds, ps.moduleOptions);
+			const hits = scanTextForBanWordHitsWithEffective(payloadText, banEff);
 			if (hits.length > 0) {
 				const detail = formatBanWordHitsText(hits);
 				return {
@@ -133,7 +135,9 @@ export async function evaluateToolCallGuard(
 			const defaultReason =
 				verdict.toolName === "bash"
 					? `作者拒绝了命令执行（${verdict.target}）。`
-					: `作者拒绝了此次文件修改（${verdict.target}）。`;
+					: verdict.toolName === "send_message"
+						? `作者拒绝了发送跨会话消息（${verdict.target}）。`
+						: `作者拒绝了此次文件修改（${verdict.target}）。`;
 			const reason = ctx.rejectReasonBuilder
 				? ctx.rejectReasonBuilder(verdict.target)
 				: defaultReason;
@@ -158,20 +162,24 @@ export async function evaluateToolResultGuard(
 	const perm = ctx.getPermissionState();
 	const extra: string[] = [];
 
+	if (!event.isError && (toolName === "write" || toolName === "edit" || toolName === "bash")) {
+		invalidateProjectFileIndex(ctx.projectRoot);
+	}
+
 	if (!event.isError && ctx.fingerprintStore && target) {
 		if (toolName === "read") {
 			if (isPathInside(target, ctx.projectRoot)) {
 				const entry = ctx.fingerprintStore.recordFromDisk(target);
-				if (entry) extra.push(`[文件指纹: ${entry.tag} · ${entry.lines} 行]`);
+				if (entry) extra.push(`${FILE_FINGERPRINT_PREFIX} ${entry.tag} · ${entry.lines} 行]`);
 			}
 		} else if (toolName === "write" || toolName === "edit") {
 			const entry = ctx.fingerprintStore.recordFromDisk(target);
 			const ps = ctx.getPromptState();
-			const banEff = resolveEffectiveBanWords(ps.moduleIds, ps.moduleOptions);
-			if (entry) extra.push(`[文件指纹已更新: ${entry.tag}]`);
-			if (banEff.isEnabled && banEff.onWriteAction === "warn") {
+			const banEff = resolveBanWordsForGuard(ps);
+			if (entry) extra.push(`${FILE_FINGERPRINT_UPDATED_PREFIX} ${entry.tag}]`);
+			if (banEff && banEff.onWriteAction === "warn") {
 				const payloadText = getMutationPayloadText(toolName, event.input);
-				const hits = scanTextForBanWordHits(payloadText, ps.moduleIds, ps.moduleOptions);
+				const hits = scanTextForBanWordHitsWithEffective(payloadText, banEff);
 				if (hits.length > 0) {
 					extra.push(`[禁词提醒: 命中 ${formatBanWordHitsText(hits)}]`);
 					ctx.onBanWordsWarning?.({ path: target, hits: hits.map((h) => h.word) });
@@ -209,6 +217,10 @@ export async function evaluateToolResultGuard(
 			{ permissionTier: perm.tier },
 		);
 		for (const m of postWrite.messages) extra.push(`[Hook:post_write] ${m}`);
+	}
+
+	if (!event.isError && (toolName === "write" || toolName === "edit") && target && ctx.checkpointStore) {
+		ctx.checkpointStore.markAfterMutation(target);
 	}
 
 	if (extra.length > 0 && Array.isArray(event.content)) {

@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import { getLanguageMeta } from "../../core/i18n.js";
 import { getYoopPaths } from "../../core/paths.js";
-import { getProjectThemeFile, saveProjectConfig, saveProjectTheme } from "../../core/project.js";
+import { getProjectThemeFile, patchProjectConfig, saveProjectTheme } from "../../core/project.js";
 import {
-	composeSystemPrompt,
+	composeSystemPromptForState,
 	ensureDefaultPromptFiles,
 	listMainPrompts,
 	listPromptModules,
@@ -31,8 +31,8 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 			{ value: "identity", label: ctx.t("identityPrompt"), description: ctx.t("globalTag") },
 			{ value: "subagent_identity", label: ctx.t("subagentIdentityPrompt"), description: ctx.t("globalTag") },
 			{ value: "base", label: ctx.t("basePrompt"), description: baseScope },
-			{ value: "main", label: `${ctx.t("mainPreset")}：${mainLabel}` },
-			{ value: "modules", label: `${ctx.t("modules")}：${ps.moduleIds.length}` },
+			{ value: "main", label: ctx.t("settingValueNotice", { label: ctx.t("mainPreset"), value: mainLabel }) },
+			{ value: "modules", label: ctx.t("settingValueNotice", { label: ctx.t("modules"), value: ps.moduleIds.length }) },
 			{ value: "taste", label: ctx.t("tastePrompt"), description: ctx.t("globalTag") },
 			{ value: "theme", label: ctx.t("themePrompt"), description: project.config.name },
 			{ value: "preview", label: ctx.t("preview") },
@@ -65,7 +65,7 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 						else saveRawCraftBasePrompt(next);
 						return true;
 					} catch (err) {
-						ctx.appendNotice(`JSON 无效：${err instanceof Error ? err.message : String(err)}`, "err");
+						ctx.appendNotice(ctx.t("jsonInvalid", { error: err instanceof Error ? err.message : String(err) }), "err");
 						return false;
 					}
 				},
@@ -76,14 +76,14 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 				ctx.t("mainPreset"),
 				mainList.map((m) => ({
 					value: m.id,
-					label: `${m.id === ps.mainPromptId ? "● " : "  "}${m.label}${m.useBase ? " [+基座]" : ""}`,
+					label: `${m.id === ps.mainPromptId ? "● " : "  "}${m.label}${m.useBase ? ctx.t("basePromptTag") : ""}`,
 					description: m.description,
 				})),
 				{ initialIndex: curIdx },
 			);
 			if (picked) {
 				project.config.mainPrompt = picked;
-				saveProjectConfig(project.root, project.config);
+				patchProjectConfig(project.root, { mainPrompt: picked });
 				ctx.updateStatusBar();
 			}
 		} else if (action === "modules") {
@@ -99,9 +99,9 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 						extra = ` · ${getLanguageMeta(code).nativeName}`;
 					} else if (m.type === "ban-words") {
 						const eff = resolveEffectiveBanWords(curPs.moduleIds, curPs.moduleOptions);
-						extra = ` · ${eff.words.length}词 · ${ctx.t(`tier_${eff.tierMode}`)} · ${ctx.t(`action_${eff.onWriteAction}`)}`;
+						extra = ` · ${ctx.t("wordCount", { n: eff.words.length })} · ${ctx.t(`tier_${eff.tierMode}`)} · ${ctx.t(`action_${eff.onWriteAction}`)}`;
 					} else if (m.type === "ban-words-preset") {
-						extra = ` · ${m.words.length}词`;
+						extra = ` · ${ctx.t("wordCount", { n: m.words.length })}`;
 					}
 					return {
 						value: m.id,
@@ -157,15 +157,7 @@ export async function runPromptMenu(ctx: MenuContext): Promise<void> {
 			});
 		} else if (action === "preview") {
 			const nextPs = ctx.getEffectivePromptState();
-			const composed = composeSystemPrompt({
-				mainPromptId: nextPs.mainPromptId,
-				moduleIds: nextPs.moduleIds,
-				moduleOptions: nextPs.moduleOptions,
-				defaultCotLanguage: nextPs.defaultCotLanguage,
-				themeText: nextPs.themeText,
-				projectRoot: project.root,
-				identityArmorBreak: nextPs.identityArmorBreak,
-			});
+			const composed = composeSystemPromptForState(nextPs, { projectRoot: project.root });
 			await ctx.overlays.showPreview(ctx.t("systemPrompt"), composed);
 		}
 	}

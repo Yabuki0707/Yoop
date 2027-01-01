@@ -5,13 +5,62 @@
     irm https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.ps1 | iex
 #>
 param(
-    [string]$Version = "v1.0.4",
+    [string]$Version = "v1.1.0",
     [string]$Repo = "Yabuki0707/Yoop",
     [string]$LocalDir = "",
     [string]$Lang = ""
 )
 
 $ErrorActionPreference = "Stop"
+
+$PiVersion = "1.5.0"
+$PiMinVersion = "1.5.0"
+$PiMaxVersionExclusive = "1.6.0"
+
+function ConvertTo-VersionParts([string]$v) {
+    $clean = $v.Trim().TrimStart("v")
+    $parts = $clean.Split(".")
+    if ($parts.Count -lt 3) { return $null }
+    $nums = @()
+    foreach ($p in $parts[0..2]) {
+        $n = 0
+        if (-not [int]::TryParse($p, [ref]$n)) { return $null }
+        $nums += $n
+    }
+    return $nums
+}
+
+function Test-PiVersionSupported([string]$version) {
+    $v = ConvertTo-VersionParts $version
+    $min = ConvertTo-VersionParts $PiMinVersion
+    $max = ConvertTo-VersionParts $PiMaxVersionExclusive
+    if (-not $v -or -not $min -or -not $max) { return $false }
+    $geMin = ($v[0] -gt $min[0]) -or ($v[0] -eq $min[0] -and ($v[1] -gt $min[1] -or ($v[1] -eq $min[1] -and $v[2] -ge $min[2])))
+    $ltMax = ($v[0] -lt $max[0]) -or ($v[0] -eq $max[0] -and ($v[1] -lt $max[1] -or ($v[1] -eq $max[1] -and $v[2] -lt $max[2])))
+    return ($geMin -and $ltMax)
+}
+
+function Find-PiDir([string]$prefix) {
+    $candidates = @(
+        (Join-Path $prefix "node_modules\@earendil-works\pi-coding-agent"),
+        (Join-Path $prefix "lib\node_modules\@earendil-works\pi-coding-agent")
+    )
+    foreach ($candidate in $candidates) {
+        if (Test-Path (Join-Path $candidate "dist\index.js")) { return $candidate }
+    }
+    return $null
+}
+
+function Get-PiInstalledVersion([string]$piDir) {
+    if (-not $piDir) { return $null }
+    $pkgFile = Join-Path $piDir "package.json"
+    if (-not (Test-Path $pkgFile)) { return $null }
+    try {
+        $parsed = Get-Content $pkgFile -Raw | ConvertFrom-Json
+        if ($parsed.version) { return [string]$parsed.version }
+    } catch {}
+    return $null
+}
 
 function Resolve-YoopLanguage([string]$Raw) {
     if (-not $Raw) { return $null }
@@ -73,19 +122,26 @@ if ($major -lt 22 -or ($major -eq 22 -and $minor -lt 19)) {
 }
 Write-Ok "Node.js v$nodeVerRaw"
 
-# 2. Check and install Pi engine
+# 2. Check and install Pi engine (pinned + version-checked)
 Write-Step (Msg "检查底层 Pi 引擎 (@earendil-works/pi-coding-agent)..." "Checking Pi engine (@earendil-works/pi-coding-agent)...")
 $npmPrefix = (& npm prefix -g).Trim()
-$piPkgPath = Join-Path $npmPrefix "node_modules\@earendil-works\pi-coding-agent\dist\index.js"
-if (-not (Test-Path $piPkgPath)) {
-    Write-Step (Msg "正在全局安装 @earendil-works/pi-coding-agent（首次可能耗时 20-60 秒）..." "Installing @earendil-works/pi-coding-agent globally (20-60s on first run)...")
-    & npm install -g @earendil-works/pi-coding-agent
+$piDir = Find-PiDir $npmPrefix
+$piVersion = Get-PiInstalledVersion $piDir
+if (-not ($piVersion -and (Test-PiVersionSupported $piVersion))) {
+    Write-Step (Msg "正在全局安装 @earendil-works/pi-coding-agent@$PiVersion（首次可能耗时 20-60 秒）..." "Installing @earendil-works/pi-coding-agent@$PiVersion globally (20-60s on first run)...")
+    & npm install -g "@earendil-works/pi-coding-agent@$PiVersion"
     if ($LASTEXITCODE -ne 0) {
-        Write-Host (Msg "✕ Pi 引擎安装失败，请检查网络后手动运行：npm install -g @earendil-works/pi-coding-agent" "✕ Failed to install Pi engine. Run manually: npm install -g @earendil-works/pi-coding-agent") -ForegroundColor Red
+        Write-Host (Msg "✕ Pi 引擎安装失败，请检查网络后手动运行：npm install -g @earendil-works/pi-coding-agent@$PiVersion" "✕ Failed to install Pi engine. Run manually: npm install -g @earendil-works/pi-coding-agent@$PiVersion") -ForegroundColor Red
+        exit 1
+    }
+    $piDir = Find-PiDir $npmPrefix
+    $piVersion = Get-PiInstalledVersion $piDir
+    if (-not ($piVersion -and (Test-PiVersionSupported $piVersion))) {
+        Write-Host (Msg "✕ Pi 引擎版本不满足受支持区间 >=$PiMinVersion <$PiMaxVersionExclusive（当前：$(if ($piVersion) { $piVersion } else { '未安装' })）。" "✕ Pi engine version does not satisfy the supported range >=$PiMinVersion <$PiMaxVersionExclusive (found: $(if ($piVersion) { $piVersion } else { 'missing' })).") -ForegroundColor Red
         exit 1
     }
 }
-Write-Ok (Msg "Pi 引擎就绪" "Pi engine ready")
+Write-Ok (Msg "Pi 引擎就绪 (v$piVersion)" "Pi engine ready (v$piVersion)")
 
 # 3. Prepare install directory
 $installRoot = Join-Path $env:LOCALAPPDATA "Yoop"
@@ -113,6 +169,29 @@ if ($LocalDir -and (Test-Path (Join-Path $LocalDir "dist\cli.js"))) {
         Write-Step (Msg "正在从 GitHub Release 下载 $zipName..." "Downloading $zipName from GitHub Release...")
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         Invoke-WebRequest -Uri $downloadUrl -OutFile $zipPath -UseBasicParsing
+        $checksumsUrl = "https://github.com/$Repo/releases/download/$Version/SHA256SUMS"
+        $checksumsPath = Join-Path $tmpDir "SHA256SUMS"
+        Invoke-WebRequest -Uri $checksumsUrl -OutFile $checksumsPath -UseBasicParsing
+        $expectedHash = $null
+        foreach ($line in (Get-Content $checksumsPath)) {
+            $trimmed = $line.Trim()
+            if (-not $trimmed) { continue }
+            $parts = $trimmed -split "\s+", 2
+            if ($parts.Count -eq 2) {
+                $fileName = $parts[1].TrimStart("*")
+                if ($fileName -eq $zipName) { $expectedHash = $parts[0].ToLowerInvariant(); break }
+            }
+        }
+        if (-not $expectedHash) {
+            Write-Host (Msg "✕ 校验文件中缺少 $zipName 的 SHA-256 条目。" "✕ SHA-256 entry for $zipName is missing from SHA256SUMS.") -ForegroundColor Red
+            exit 1
+        }
+        $actualHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actualHash -ne $expectedHash) {
+            Write-Host (Msg "✕ SHA-256 校验失败：下载的 $zipName 与发布校验和不一致。" "✕ SHA-256 mismatch: downloaded $zipName does not match the published checksum.") -ForegroundColor Red
+            exit 1
+        }
+        Write-Ok (Msg "SHA-256 校验通过" "SHA-256 verified")
         Write-Step (Msg "正在解压到 $appDir..." "Extracting to $appDir...")
         $extractDir = Join-Path $tmpDir "extracted"
         Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
@@ -142,7 +221,7 @@ if (-not (Test-Path $settingsPath)) {
 # 5. Create yoop.cmd and yoop.ps1 shims
 Write-Step (Msg "注册全局 yoop 命令..." "Registering global yoop command...")
 $entryJs = Join-Path $appDir "bin\yoop.mjs"
-$cmdShim = "@echo off`r`nnode `"$entryJs`" %*`r`n"
+$cmdShim = "@echo off`r`nnode `"%LOCALAPPDATA%\Yoop\app\bin\yoop.mjs`" %*`r`n"
 $psShim = "& node `"$entryJs`" @args`r`nexit `$LASTEXITCODE`r`n"
 Set-Content -Path (Join-Path $shimDir "yoop.cmd") -Value $cmdShim -Encoding ASCII
 Set-Content -Path (Join-Path $shimDir "yoop.ps1") -Value $psShim -Encoding UTF8

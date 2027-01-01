@@ -6,6 +6,8 @@ import type {
 	PiTuiModule,
 } from "../agent/pi-bridge.js";
 import type { TranscriptEntry } from "../agent/session-history.js";
+import { t } from "../core/i18n.js";
+import type { LanguageCode } from "../core/types.js";
 import { buildYoopLogo, c, createEditorTheme, createMarkdownTheme, makeDivider, overlayBg, userMessageBg } from "./theme.js";
 import type { ThinkingBlockController } from "./thinking-block.js";
 
@@ -120,6 +122,6 @@ export function replayTranscriptEntries(
 	tui.requestRender();
 }
 
-export function makeScrollToEndIndicator(): string {
-	return overlayBg(c.brandBold(" ↓ 底部 "));
+export function makeScrollToEndIndicator(lang: LanguageCode): () => string {
+	return () => overlayBg(c.brandBold(` ${t(lang, "scrollBottom")} `));
 }

@@ -24,7 +24,7 @@
 
 <br/>
 
-[![Bản phát hành](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=PHI%C3%8AN%20B%E1%BA%A2N)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
+[![Bản phát hành](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=PHI%C3%8AN%20B%E1%BA%A2N)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=KI%E1%BB%82M%20TRA%20CI)](https://github.com/Yabuki0707/Yoop/actions)
 [![Giấy phép](https://img.shields.io/badge/GI%E1%BA%A4Y%20PH%C3%89P-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](../../LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -39,7 +39,7 @@
 [![🧱 Prompt 6 lớp](https://img.shields.io/badge/%F0%9F%A7%B1_Prompt_6_l%E1%BB%9Bp-18181B?style=for-the-badge)](#1-prompt-kiểu-lego-6-lớp-nạp-nóng-prompt)
 [![🧠 Chuỗi tư duy bản ngữ](https://img.shields.io/badge/%F0%9F%A7%A0_Chu%E1%BB%97i_t%C6%B0_duy_b%E1%BA%A3n_ng%E1%BB%AF-18181B?style=for-the-badge)](#2-chuỗi-tư-duy-bản-ngữ--think-clean-bảo-vệ-sự-trong-sáng-của-ngôn-ngữ-mẹ-đẻ)
 [![🪝 Hooks](https://img.shields.io/badge/%F0%9F%AA%9D_Hooks-18181B?style=for-the-badge)](#3-hooks-vòng-đời-tất-định-hooks)
-[![📦 Release v1.0.4](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.0.4-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
+[![📦 Release v1.1.0](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.0-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
 
 <br/>
 
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### Không quen dòng lệnh? Tải thẳng gói nén Release
 
-Truy cập [**Releases v1.0.4**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4) tải `yoop-v1.0.4.zip`, giải nén rồi nhấp đúp vào **`双击安装-Windows.cmd`** bên trong để hoàn tất cài đặt.
+Truy cập [**Releases v1.1.0**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0) tải `yoop-v1.1.0.zip`, giải nén rồi nhấp đúp vào **`双击安装-Windows.cmd`** bên trong để hoàn tất cài đặt.
 
 ### Dành cho lập trình viên / Mod mã nguồn
 
@@ -186,7 +186,7 @@ Tuân thủ nguyên tắc tiết lộ tiệm tiến (progressive disclosure), kh
 ## 📋 Danh mục chi tiết (nhấn để mở rộng)
 
 <details>
-<summary><b>⌨️ Tra cứu nhanh toàn bộ lệnh gạch chéo (19 lệnh cốt lõi)</b></summary>
+<summary><b>⌨️ Tra cứu nhanh toàn bộ lệnh gạch chéo (20 lệnh cốt lõi)</b></summary>
 
 | Lệnh | Mô tả |
 |---|---|

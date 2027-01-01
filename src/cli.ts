@@ -1,33 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-	parsePermissionTierArg,
-	parseThinkingLevelArg,
-	runHeadlessPrompt,
-} from "./agent/headless.js";
-import { YoopApp } from "./ui/app.js";
-import { buildYoopLogo } from "./ui/theme.js";
-
-const args = process.argv.slice(2);
-
-if (args.includes("--help") || args.includes("-h")) {
-	const colorized = Boolean(process.stdout.isTTY && !process.env.NO_COLOR);
-	console.log(buildYoopLogo("开启你的Yarn Loop", colorized).join("\n"));
-	console.log(`
-  yoop                                    启动交互终端并选择项目
-  yoop --project <dir>                    指定项目目录
-  yoop --session <file>                   打开指定会话文件
-  yoop --project <dir> -p "<任务>"        非交互/管道模式（支持 stdin 管道输入）
-    --mode readonly|ask|auto              非交互权限档位（ask 档不弹窗，自动拒写）
-    --model <provider/id>                 临时指定模型
-    --thinking off|low|medium|high|xhigh  临时指定思考强度
-    --json                                以 JSON 输出结果
-  yoop -v, --version                      版本
-  yoop -h, --help                         帮助
-`);
-	process.exit(0);
-}
+import { parseCliArgs, type CliArgs } from "./cli-args.js";
+import type { PermissionTier, ThinkingLevel } from "./core/types.js";
 
 function readPackageVersion(): string {
 	try {
@@ -41,24 +16,6 @@ function readPackageVersion(): string {
 	}
 }
 
-if (args.includes("--version") || args.includes("-v")) {
-	console.log(`yoop ${readPackageVersion()} (YarnLoop)`);
-	process.exit(0);
-}
-
-function getArgValue(flag: string, shortFlag?: string): string | null {
-	const idx = args.indexOf(flag);
-	const found = idx !== -1 ? idx : shortFlag ? args.indexOf(shortFlag) : -1;
-	if (found === -1) return null;
-	const next = args[found + 1];
-	if (!next || next.startsWith("-")) return null;
-	return next;
-}
-
-function hasFlag(flag: string, shortFlag?: string): boolean {
-	return args.includes(flag) || Boolean(shortFlag && args.includes(shortFlag));
-}
-
 async function readStdinAll(): Promise<string> {
 	if (process.stdin.isTTY) return "";
 	const chunks: Buffer[] = [];
@@ -68,52 +25,99 @@ async function readStdinAll(): Promise<string> {
 	return Buffer.concat(chunks).toString("utf8").trim();
 }
 
-const project = getArgValue("--project");
-const sessionFile = getArgValue("--session");
-const promptFile = getArgValue("--prompt-file");
-const headlessFlag = hasFlag("--print", "-p");
-
-if (headlessFlag) {
-	const inlinePrompt = getArgValue("--print", "-p") ?? "";
-	const pipedPrompt = await readStdinAll();
-	const prompt = [inlinePrompt, pipedPrompt].filter(Boolean).join("\n\n").trim();
-	if (!project) {
-		console.error("非交互模式必须通过 --project <dir> 指定项目目录。");
-		process.exit(1);
-	}
-	if (!prompt) {
-		console.error("非交互模式缺少任务文本：请传入 -p \"任务\" 或通过 stdin 管道输入。");
-		process.exit(1);
-	}
-	const jsonOutput = hasFlag("--json");
-	const res = await runHeadlessPrompt({
-		projectRoot: project,
-		prompt,
-		sessionFile,
-		permissionTier: parsePermissionTierArg(getArgValue("--mode")),
-		modelSpec: getArgValue("--model"),
-		thinkingLevel: parseThinkingLevelArg(getArgValue("--thinking")),
-		jsonOutput,
-	});
+function printHeadlessError(message: string, jsonOutput: boolean): never {
 	if (jsonOutput) {
-		console.log(JSON.stringify(res, null, 2));
-	} else if (res.ok) {
-		process.stdout.write(res.text.endsWith("\n") ? res.text : `${res.text}\n`);
+		console.log(JSON.stringify({ ok: false, sessionId: "", modelId: "", text: "", error: message }, null, 2));
 	} else {
-		console.error(res.error || "执行失败");
+		console.error(message);
+	}
+	process.exit(1);
+}
+
+async function runHeadless(args: CliArgs): Promise<void> {
+	const { parsePermissionTierArg, parseThinkingLevelArg, runHeadlessPrompt } = await import("./agent/headless.js");
+	let permissionTier: PermissionTier | null;
+	let thinkingLevel: ThinkingLevel | null;
+	try {
+		permissionTier = parsePermissionTierArg(args.mode);
+		thinkingLevel = parseThinkingLevelArg(args.thinking);
+	} catch (err) {
+		printHeadlessError(err instanceof Error ? err.message : String(err), args.json);
+	}
+	if (!args.project) {
+		printHeadlessError("非交互模式必须通过 --project <dir> 指定项目目录。", args.json);
+	}
+	const pipedPrompt = await readStdinAll();
+	const prompt = [args.prompt ?? "", pipedPrompt].filter(Boolean).join("\n\n").trim();
+	if (!prompt) {
+		printHeadlessError("非交互模式缺少任务文本：请传入 -p \"任务\" 或通过 stdin 管道输入。", args.json);
+	}
+	const res = await runHeadlessPrompt({
+		projectRoot: args.project,
+		prompt,
+		sessionFile: args.sessionFile,
+		permissionTier,
+		modelSpec: args.model,
+		thinkingLevel,
+		jsonOutput: args.json,
+	}).catch((err: unknown) => printHeadlessError(err instanceof Error ? err.message : String(err), args.json));
+	if (args.json) {
+		console.log(JSON.stringify(res, null, 2));
+	} else {
+		for (const warning of res.warnings ?? []) console.error(`[警告] ${warning}`);
+		if (res.ok) process.stdout.write(res.text.endsWith("\n") ? res.text : `${res.text}\n`);
+		else console.error(res.error || "执行失败");
 	}
 	process.exit(res.ok ? 0 : 1);
 }
 
-let initialPrompt: string | null = null;
-if (promptFile && fs.existsSync(promptFile)) {
-	try {
-		initialPrompt = fs.readFileSync(promptFile, "utf8").trim() || null;
-		fs.unlinkSync(promptFile);
-	} catch {
-		// ignore cleanup failure
-	}
+let args: CliArgs;
+try {
+	args = parseCliArgs(process.argv.slice(2));
+} catch (err) {
+	console.error(err instanceof Error ? err.message : String(err));
+	process.exit(1);
 }
 
-const app = new YoopApp({ project, sessionFile, initialPrompt });
-await app.init();
+if (args.help) {
+	const { buildYoopLogo } = await import("./ui/theme.js");
+	const colorized = Boolean(process.stdout.isTTY && !process.env.NO_COLOR);
+	console.log(buildYoopLogo("开启你的Yarn Loop", colorized).join("\n"));
+	console.log(`
+  yoop                                    启动交互终端并选择项目
+  yoop --project <dir>                    指定项目目录
+  yoop --session <file>                   打开指定会话文件
+  yoop --project <dir> -p "<任务>"        非交互/管道模式（支持 stdin 管道输入）
+    --mode readonly|ask|auto              非交互权限档位（ask 档不弹窗，自动拒写）
+    --model <provider/id>                 临时指定模型
+    --thinking off|minimal|low|medium|high|xhigh  临时指定思考强度
+    --json                                以 JSON 输出结果
+    --flag=值 或 -p -- "- 任务"           以 '-' 开头的取值写法
+  yoop -v, --version                      版本
+  yoop -h, --help                         帮助
+`);
+	process.exit(0);
+}
+
+if (args.version) {
+	console.log(`yoop ${readPackageVersion()} (YarnLoop)`);
+	process.exit(0);
+}
+
+if (args.printMode) {
+	await runHeadless(args);
+} else {
+	let initialPrompt: string | null = null;
+	if (args.promptFile) {
+		try {
+			const { consumeOwnedPromptFile } = await import("./core/tmp-files.js");
+			initialPrompt = consumeOwnedPromptFile(args.promptFile);
+		} catch (err) {
+			console.error(err instanceof Error ? err.message : String(err));
+			process.exit(1);
+		}
+	}
+	const { YoopApp } = await import("./ui/app.js");
+	const app = new YoopApp({ project: args.project, sessionFile: args.sessionFile, initialPrompt });
+	await app.init();
+}

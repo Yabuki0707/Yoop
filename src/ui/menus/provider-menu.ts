@@ -20,7 +20,7 @@ const API_PROTOCOLS: readonly { value: ProviderApi; label: string }[] = [
 ];
 
 function parseManualModels(raw: string): ConfiguredModelEntry[] {
-	return [...new Set(raw.split(/[\r\n,，、]+/).map((s) => s.trim()).filter(Boolean))].map((id) => ({
+	return [...new Set(raw.split(/[\r\n,\uFF0C\u3001]+/).map((s) => s.trim()).filter(Boolean))].map((id) => ({
 		id,
 		name: id,
 	}));
@@ -47,14 +47,14 @@ async function discoverOrPromptModels(
 			: apiKey || preset.defaultApiKey || "";
 
 	if (preset.discoveryKind !== "none" && baseUrl) {
-		ctx.appendNotice(`正在探测 ${baseUrl} 模型列表…`, "info");
+		ctx.appendNotice(ctx.t("providerProbing", { baseUrl }), "info");
 		const res = await discoverProviderModels({
 			baseUrl,
 			apiKey: resolvedKey,
 			discoveryKind: preset.discoveryKind,
 		});
 		if (res.ok && res.models.length > 0) {
-			ctx.appendNotice(`发现 ${res.models.length} 个模型`, "ok");
+			ctx.appendNotice(ctx.t("providerModelsFound", { n: res.models.length }), "ok");
 			return res.models.map((m) => ({
 				id: m.id,
 				name: m.name ?? m.id,
@@ -65,17 +65,17 @@ async function discoverOrPromptModels(
 			}));
 		}
 		if (!res.ok) {
-			ctx.appendNotice(`自动拉取失败（${res.error ?? "未知"}），改用预设/手动输入`, "warn");
+			ctx.appendNotice(ctx.t("providerDiscoverFailed", { error: res.error ?? ctx.t("unknown") }), "warn");
 		}
 	}
 
 	const fallbackIds =
 		existing.length > 0 ? existing.map((m) => m.id) : preset.sampleModels;
 	if (preset.piBuiltinId && fallbackIds.length === 0) return [];
-	const input = await ctx.overlays.promptTextInput("模型 ID（逗号分隔）", {
+	const input = await ctx.overlays.promptTextInput(ctx.t("providerModelsPromptTitle"), {
 		subtitle: preset.label,
 		initialValue: fallbackIds.join(", "),
-		hint: "Enter 保存 · 留空使用内置目录",
+		hint: ctx.t("providerModelsPromptHint"),
 	});
 	if (input === null) return existing;
 	return input.trim() ? parseManualModels(input) : [];
@@ -106,15 +106,15 @@ async function configureGroupFlow(ctx: MenuContext, groupId: string): Promise<vo
 	let id = preset.presetId;
 	let name = preset.label;
 	if (preset.mode === "custom") {
-		const customId = await ctx.overlays.promptTextInput("自定义厂商 ID", {
-			subtitle: "英文字母/数字/连字符",
+		const customId = await ctx.overlays.promptTextInput(ctx.t("customProviderIdTitle"), {
+			subtitle: ctx.t("customProviderIdSubtitle"),
 			initialValue: "custom",
 		});
 		if (!customId) return;
 		id = customId;
 		name = customId;
 		const proto = await ctx.overlays.selectMenu(
-			"接口协议",
+			ctx.t("apiProtocolTitle"),
 			API_PROTOCOLS.map((p) => ({ value: p.value, label: p.label })),
 		);
 		if (!proto) return;
@@ -129,9 +129,9 @@ async function configureGroupFlow(ctx: MenuContext, groupId: string): Promise<vo
 
 	const keyHint = preset.requiresApiKey
 		? preset.envKey
-			? `可填密钥或 $${preset.envKey}`
-			: "填入 API Key"
-		: `本地/网关可留空（默认 ${preset.defaultApiKey ?? "none"}）`;
+			? ctx.t("apiKeyHintEnv", { envKey: preset.envKey })
+			: ctx.t("apiKeyHintRequired")
+		: ctx.t("apiKeyHintOptional", { defaultKey: preset.defaultApiKey ?? "none" });
 	const rawKey = await ctx.overlays.promptTextInput("API Key", {
 		subtitle: keyHint,
 		initialValue: preset.requiresApiKey && preset.envKey ? `$${preset.envKey}` : "",
@@ -156,7 +156,7 @@ async function configureGroupFlow(ctx: MenuContext, groupId: string): Promise<vo
 	const runtime = ctx.getModelRuntime();
 	if (runtime) await syncProviderToRuntime(runtime, entry);
 	await refreshRuntimeModels(ctx);
-	ctx.appendNotice(`已添加厂商：${entry.name}`, "ok");
+	ctx.appendNotice(ctx.t("providerAdded", { name: entry.name }), "ok");
 }
 
 async function editProviderFlow(ctx: MenuContext, entry: ConfiguredProvider): Promise<void> {
@@ -164,11 +164,23 @@ async function editProviderFlow(ctx: MenuContext, entry: ConfiguredProvider): Pr
 	const action = await ctx.overlays.selectMenu(
 		entry.name,
 		[
-			{ value: "key", label: `API Key：${entry.apiKey ? "已配置" : "默认/空"}` },
-			{ value: "url", label: `Base URL：${entry.baseUrl}` },
-			{ value: "discover", label: `刷新 / 编辑模型 (${entry.models.length})` },
-			{ value: "toggle", label: `状态：${entry.enabled ? "已启用" : "已停用"}` },
-			{ value: "delete", label: c.err("删除此配置") },
+			{
+				value: "key",
+				label: ctx.t("settingValueNotice", {
+					label: "API Key",
+					value: entry.apiKey ? ctx.t("apiKeyConfigured") : ctx.t("apiKeyDefaultEmpty"),
+				}),
+			},
+			{ value: "url", label: ctx.t("settingValueNotice", { label: "Base URL", value: entry.baseUrl }) },
+			{ value: "discover", label: ctx.t("providerDiscoverLabel", { n: entry.models.length }) },
+			{
+				value: "toggle",
+				label: ctx.t("settingValueNotice", {
+					label: ctx.t("status"),
+					value: entry.enabled ? ctx.t("enabled") : ctx.t("disabled"),
+				}),
+			},
+			{ value: "delete", label: c.err(ctx.t("providerDeleteLabel")) },
 		],
 		{ subtitle: entry.id, width: "80%" },
 	);
@@ -179,7 +191,7 @@ async function editProviderFlow(ctx: MenuContext, entry: ConfiguredProvider): Pr
 		removeConfiguredProvider(entry.id);
 		if (runtime) await removeProviderFromRuntime(runtime, entry);
 		await refreshRuntimeModels(ctx);
-		ctx.appendNotice(`已删除厂商：${entry.name}`, "warn");
+		ctx.appendNotice(ctx.t("providerDeleted", { name: entry.name }), "warn");
 		return;
 	}
 
@@ -201,26 +213,34 @@ async function editProviderFlow(ctx: MenuContext, entry: ConfiguredProvider): Pr
 	saveConfiguredProvider(next);
 	if (runtime) await syncProviderToRuntime(runtime, next);
 	await refreshRuntimeModels(ctx);
-	ctx.appendNotice(`已更新厂商：${next.name}`, "ok");
+	ctx.appendNotice(ctx.t("providerUpdated", { name: next.name }), "ok");
 }
 
 export async function runProviderMenu(ctx: MenuContext): Promise<void> {
+	const warned = new Set<string>();
 	while (true) {
-		const configured = loadConfiguredProviders();
+		const configured = loadConfiguredProviders((message) => {
+			if (warned.has(message)) return;
+			warned.add(message);
+			ctx.appendNotice(message, "warn");
+		});
 		const groups = listProviderGroups();
 		const items: Array<PiSelectItem<string>> = [
 			...configured.map((p) => ({
 				value: `cfg:${p.id}`,
 				label: `${p.enabled ? "●" : "○"} ${p.name}`,
-				description: `${p.baseUrl} · ${p.models.length} 模型`,
+				description: ctx.t("providerModelCountDesc", { baseUrl: p.baseUrl, n: p.models.length }),
 			})),
 			...groups.map((g) => ({
 				value: `grp:${g.group}`,
-				label: configured.length > 0 ? `＋ ${g.groupLabel}` : g.groupLabel,
-				description: g.presets.length > 1 ? `${g.presets.length} 种接入` : g.presets[0]?.baseUrl || "自定义",
+				label: configured.length > 0 ? `+ ${g.groupLabel}` : g.groupLabel,
+				description:
+					g.presets.length > 1
+						? ctx.t("providerAccessCount", { n: g.presets.length })
+						: g.presets[0]?.baseUrl || ctx.t("providerCustom"),
 			})),
 		];
-		const picked = await ctx.overlays.selectMenu("模型厂商与 API 预设 (18 家)", items, {
+		const picked = await ctx.overlays.selectMenu(ctx.t("providerMenuTitle"), items, {
 			searchable: true,
 			maxVisible: 14,
 			width: "84%",

@@ -17,7 +17,8 @@ yoop --project "<项目绝对路径>"   # 绑定或初始化项目目录
 yoop -v                           # 检查安装与版本
 ```
 
-- 非交互可选参数：`--mode readonly|ask|auto`（`ask` 档不弹窗，自动拒写）、`--model <provider/id>`、`--thinking off|low|medium|high|xhigh`、`--session <file>`、`--json`。
+- 非交互可选参数：`--mode readonly|ask|auto`（`ask` 档不弹窗，自动拒写）、`--model <provider/id>`、`--thinking off|minimal|low|medium|high|xhigh`、`--session <file>`、`--json`。
+- 取值以 `-` 开头（如 Markdown 列表式任务）时，用 `-p="- 目标：…"` 或 `-p -- "- 目标：…"` 传入，避免被当成下一个参数；所有 `--flag=值` 写法同样有效。
 - 交互快捷键：退出 `Ctrl+Q` / 空输入框 `Ctrl+D` / `/quit`；中断 `Esc`；**`Ctrl+C` 无绑定**，自动化时勿发 `Ctrl+C`。
 - 目录边界：只读写 `~/.yoop/`（`YOOP_HOME` 可覆盖）与 `<项目>/.yoop/`，**禁止修改 `~/.pi/agent/`**。
 - 防并发冲突：Yoop 内置文件指纹校验，**运行期间不要同时修改其正在读写的目标文件**（会触发 `STALE` 拦截）。

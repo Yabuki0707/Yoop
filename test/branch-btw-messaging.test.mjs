@@ -133,14 +133,33 @@ test("mailbox delivers with accurate online/offline receipts and drains atomical
 	unregisterActiveSession(busyPeer, process.pid);
 });
 
-test("send_message tool is allowed in readonly mode and returns explicit receipt", async () => {
-	assert.ok(getActiveToolNamesForTier("readonly").includes("send_message"));
+test("send_message obeys permission tiers (readonly blocked, ask confirmed, auto allowed) and returns explicit receipt", async () => {
+	assert.equal(getActiveToolNamesForTier("readonly").includes("send_message"), false);
 	assert.ok(getActiveToolNamesForTier("ask").includes("send_message"));
 	assert.ok(getActiveToolNamesForTier("auto").includes("send_message"));
+	assert.equal(
+		evaluateToolPermission({
+			toolName: "send_message",
+			input: { to: "s-abc123", message: "hi" },
+			tier: "readonly",
+			projectRoot: TMP_HOME,
+		}).action,
+		"block",
+	);
+	assert.equal(
+		evaluateToolPermission({
+			toolName: "send_message",
+			input: { to: "s-abc123", message: "hi" },
+			tier: "ask",
+			projectRoot: TMP_HOME,
+		}).action,
+		"confirm",
+	);
 	assert.deepEqual(
 		evaluateToolPermission({
 			toolName: "send_message",
-			tier: "readonly",
+			input: { to: "s-abc123", message: "hi" },
+			tier: "auto",
 			projectRoot: TMP_HOME,
 		}),
 		{ action: "allow" },
@@ -161,15 +180,22 @@ test("send_message tool is allowed in readonly mode and returns explicit receipt
 	unregisterActiveSession(targetId, process.pid);
 });
 
-test("MailboxWatcher queues while busy and flushes when idle", () => {
+test("MailboxWatcher queues while busy and delivers only after user confirmation when idle", async () => {
 	const sender = allocateSessionId({ projectRoot: TMP_HOME });
 	const receiver = allocateSessionId({ projectRoot: TMP_HOME });
 	let busy = true;
 	const delivered = [];
 	const notices = [];
+	const confirmations = [];
 
+	const { t: translate } = await import("../dist/core/i18n.js");
 	const watcher = new MailboxWatcher({
 		isBusy: () => busy,
+		t: (key, vars) => translate("zh-CN", key, vars),
+		confirmDelivery: async (msgs, combined) => {
+			confirmations.push({ msgs, combined });
+			return true;
+		},
 		onDeliver: (msgs, combined) => delivered.push({ msgs, combined }),
 		onNotice: (msg) => notices.push(msg),
 		pollIntervalMs: 60_000,
@@ -181,9 +207,13 @@ test("MailboxWatcher queues while busy and flushes when idle", () => {
 	watcher.pollNow();
 	assert.equal(delivered.length, 0);
 	assert.equal(notices.length, 1);
+	assert.equal(confirmations.length, 0);
 
 	busy = false;
 	watcher.setBusy(false);
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	assert.equal(confirmations.length, 1);
+	assert.match(confirmations[0].combined, new RegExp(sender));
 	assert.equal(delivered.length, 1);
 	assert.equal(delivered[0].msgs[0].text, "请同步大纲");
 	assert.match(delivered[0].combined, new RegExp(sender));

@@ -24,7 +24,7 @@
 
 <br/>
 
-[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
+[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CI%20VERIFY)](https://github.com/Yabuki0707/Yoop/actions)
 [![License](https://img.shields.io/badge/%D0%9B%D0%98%D0%A6%D0%95%D0%9D%D0%97-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](../../LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -39,7 +39,7 @@
 [![🧱 Зургаан давхар промпт](https://img.shields.io/badge/%F0%9F%A7%B1_%D0%97%D1%83%D1%80%D0%B3%D0%B0%D0%B0%D0%BD_%D0%B4%D0%B0%D0%B2%D1%85%D0%B0%D1%80_%D0%BF%D1%80%D0%BE%D0%BC%D0%BF%D1%82-18181B?style=for-the-badge)](#1-лего-маягийн-зургаан-давхар-халуун-ачаалалт-промпт-prompt)
 [![🧠 Эх хэлний сэтгэлгээний гинж](https://img.shields.io/badge/%F0%9F%A7%A0_%D0%AD%D1%85_%D1%85%D1%8D%D0%BB%D0%BD%D0%B8%D0%B9_CoT-18181B?style=for-the-badge)](#2-эх-хэлний-сэтгэлгээний-гинж--think-clean-эх-хэлний-ариун-чанарыг-хамгаална)
 [![🪝 Hooks](https://img.shields.io/badge/%F0%9F%AA%9D_Hooks-18181B?style=for-the-badge)](#3-тодорхой-амьдралын-мөчлөгийн-хукууд-hooks)
-[![📦 Release v1.0.4](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.0.4-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
+[![📦 Release v1.1.0](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.0-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
 
 <br/>
 
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### Командын мөрөнд дасаагүй юу? Шууд Release багц татаж ав
 
-[**Releases v1.0.4**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4) руу орж `yoop-v1.0.4.zip`-ийг татаж задлаад, доторх **`双击安装-Windows.cmd`** (Windows дээр давхар товшиж суулгагч) дээр давхар товшин суулгана.
+[**Releases v1.1.0**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0) руу орж `yoop-v1.1.0.zip`-ийг татаж задлаад, доторх **`双击安装-Windows.cmd`** (Windows дээр давхар товшиж суулгагч) дээр давхар товшин суулгана.
 
 ### Хөгжүүлэгчид / эх кодоос суулгах
 
@@ -186,7 +186,7 @@ Yoop хоёр давхар хамгаалалт санал болгодог:
 ## 📋 Дэлгэрэнгүй жагсаалт (дэлгэхийн тулд дарна уу)
 
 <details>
-<summary><b>⌨️ Бүх slash командуудын лавлах (19 үндсэн команд)</b></summary>
+<summary><b>⌨️ Бүх slash командуудын лавлах (20 үндсэн команд)</b></summary>
 
 | Команд | Тайлбар |
 |---|---|

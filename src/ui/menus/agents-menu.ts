@@ -19,7 +19,7 @@ export async function runAgentsMenu(ctx: MenuContext): Promise<void> {
 							: ctx.t("failed");
 			return {
 				value: r.id,
-				label: `[${st}] ${r.role} · ${secs}s · ${r.chars}字`,
+				label: ctx.t("agentMenuLabel", { status: st, role: r.role, secs, chars: r.chars }),
 				description: r.task.slice(0, 56),
 			};
 		}),
@@ -42,7 +42,7 @@ export async function runAgentsMenu(ctx: MenuContext): Promise<void> {
 		const header = `**${target.role}** · ${modeText} · \`${target.modelId}\`\n\n${target.task}\n\n---\n\n`;
 		const body =
 			target.status === "error"
-				? `${ctx.t("failed")}：${target.error}`
+				? ctx.t("agentFailedDetail", { error: target.error })
 				: target.output || ctx.t("empty");
 		await ctx.overlays.showPreview(target.role, header + body);
 	}

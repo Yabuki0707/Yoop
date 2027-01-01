@@ -40,6 +40,7 @@ test("pickDirectoryNative handles win32, darwin, linux fallback, cancel, and err
 	// win32 cancelled (empty output)
 	const winCancel = pickDirectoryNative({
 		platform: "win32",
+		title: "Pick folder",
 		execFileSyncImpl: () => "   \r\n",
 	});
 	assert.equal(winCancel.ok, false);
@@ -79,6 +80,7 @@ test("pickDirectoryNative handles win32, darwin, linux fallback, cancel, and err
 	// unexpected error
 	const errRes = pickDirectoryNative({
 		platform: "win32",
+		title: "Pick folder",
 		execFileSyncImpl: () => {
 			throw new Error("dialog crashed");
 		},

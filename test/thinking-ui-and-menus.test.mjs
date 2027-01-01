@@ -2,12 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadTui } from "../dist/agent/pi-bridge.js";
 import { extractTranscriptMessages } from "../dist/agent/session-history.js";
+import { t } from "../dist/core/i18n.js";
 import { OptionList } from "../dist/ui/option-list.js";
 import { ThinkingBlockController } from "../dist/ui/thinking-block.js";
 import { SessionStreamController } from "../dist/ui/session-events.js";
 import { makeOverlayCard } from "../dist/ui/overlay-modals.js";
 import { showAndCopyAgentPrompt } from "../dist/ui/session-actions.js";
 import { SLASH_COMMANDS, dispatchSlashCommand } from "../dist/ui/commands.js";
+
+const zhT = (key, vars) => t("zh-CN", key, vars);
 
 function createStubTui() {
 	return {
@@ -39,6 +42,7 @@ test("OptionList highlights selected row with full-width bg, aligns description,
 			visibleWidth: (s) => s.replace(/\x1b\[[0-9;]*m/g, "").length,
 			truncateToWidth: (s, w) => s.slice(0, w),
 		},
+		zhT("noMatch"),
 	);
 
 	let picked = null;
@@ -81,7 +85,7 @@ test("showAndCopyAgentPrompt renders inside a visually distinct tinted block wit
 	const tui = createStubTui();
 	const transcript = new tuiLib.Container();
 	const notices = [];
-	showAndCopyAgentPrompt(tuiLib, tui, transcript, "请阅读 SKILL.md 并调用 yoop。", (m, l) => {
+	showAndCopyAgentPrompt(tuiLib, tui, transcript, "请阅读 SKILL.md 并调用 yoop。", zhT, (m, l) => {
 		notices.push([m, l]);
 	});
 	const lines = transcript.render(70);
@@ -98,14 +102,14 @@ test("ThinkingBlockController streams native thinking, folds on finish, and togg
 	const tui = createStubTui();
 	const transcript = new tuiLib.Container();
 	let mode = "expanded";
-	const ctrl = new ThinkingBlockController(tuiLib, tui, transcript, () => mode);
+	const ctrl = new ThinkingBlockController(tuiLib, tui, transcript, () => mode, zhT);
 
 	const stream = new SessionStreamController(
 		tuiLib,
 		tui,
 		transcript,
 		{ startTool() {}, finishTool() {} },
-		(k) => k,
+		zhT,
 		() => {},
 		undefined,
 		undefined,

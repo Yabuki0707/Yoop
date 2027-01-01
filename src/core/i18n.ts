@@ -2,6 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { LanguageCode, LanguageMeta } from "./types.js";
+import type { I18nKey } from "./i18n-keys.js";
+
+export type { I18nKey } from "./i18n-keys.js";
+export type TranslateVars = Record<string, string | number>;
+export type TranslateFn = (key: I18nKey, vars?: TranslateVars) => string;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const I18N_DIR = path.resolve(__dirname, "..", "..", "data", "i18n");
@@ -76,31 +81,35 @@ function loadLocaleDict(code: LanguageCode): Record<string, string> {
 	const cached = localeCache.get(code);
 	if (cached) return cached;
 	const filePath = path.join(I18N_DIR, `${code}.json`);
-	if (!fs.existsSync(filePath)) return {};
+	if (!fs.existsSync(filePath)) throw new Error(`Missing locale dictionary: ${filePath}`);
+	let parsed: Record<string, unknown>;
 	try {
-		const parsed = JSON.parse(fs.readFileSync(filePath, "utf8")) as Record<string, unknown>;
-		const clean: Record<string, string> = {};
-		for (const [k, v] of Object.entries(parsed)) {
-			if (typeof v === "string") clean[k] = v;
-		}
-		localeCache.set(code, clean);
-		return clean;
-	} catch {
-		return {};
+		parsed = JSON.parse(fs.readFileSync(filePath, "utf8")) as Record<string, unknown>;
+	} catch (err) {
+		throw new Error(`Invalid locale dictionary ${code}.json: ${err instanceof Error ? err.message : String(err)}`);
 	}
+	const clean: Record<string, string> = {};
+	for (const [k, v] of Object.entries(parsed)) {
+		if (typeof v === "string") clean[k] = v;
+	}
+	localeCache.set(code, clean);
+	return clean;
 }
 
 export function getLanguageMeta(code: string | undefined): LanguageMeta {
 	return LANGUAGES.find((l) => l.code === code) ?? DEFAULT_LANG;
 }
 
-export function t(lang: LanguageCode | string | undefined, key: string): string {
+function interpolate(raw: string, vars?: TranslateVars): string {
+	return raw.replace(/\{(\w+)\}/g, (_match, name: string) => {
+		if (!vars || !(name in vars)) throw new Error(`Missing i18n variable '${name}'`);
+		return String(vars[name]);
+	});
+}
+
+export function t(lang: LanguageCode | undefined, key: I18nKey, vars?: TranslateVars): string {
 	const meta = getLanguageMeta(lang);
-	const val = loadLocaleDict(meta.code)[key];
-	if (val) return val;
-	if (meta.code !== "zh-CN" && meta.code !== "zh-TW" && meta.code !== "en") {
-		const enVal = loadLocaleDict("en")[key];
-		if (enVal) return enVal;
-	}
-	return loadLocaleDict("zh-CN")[key] || key;
+	const raw = loadLocaleDict(meta.code)[key];
+	if (raw === undefined) throw new Error(`Missing i18n key '${key}' in locale '${meta.code}'`);
+	return interpolate(raw, vars);
 }

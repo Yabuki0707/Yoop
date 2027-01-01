@@ -20,7 +20,6 @@ const {
 	readModuleDetail,
 	resolveEffectiveBanWords,
 	scanTextForBanWordHits,
-	scanTextForBanWords,
 	getModelSizeHint,
 } = await import("../dist/core/prompts.js");
 const { LANGUAGES, t } = await import("../dist/core/i18n.js");
@@ -28,7 +27,7 @@ const { buildYoopLogo } = await import("../dist/ui/theme.js");
 const { evaluateToolPermission, getActiveToolNamesForTier } = await import("../dist/core/permissions.js");
 const { FileFingerprintStore, computeContentFingerprint } = await import("../dist/core/fingerprint.js");
 const { SubagentManager } = await import("../dist/agent/subagents.js");
-const { loadGlobalSettings, saveGlobalSettings } = await import("../dist/core/paths.js");
+const { loadGlobalSettings, updateGlobalSettings } = await import("../dist/core/paths.js");
 
 test("seeds JSON identity, base prompt, main prompts (5), and modules (11 incl. jailbreak, human-voice, hold-the-weight, tiered ban-words)", () => {
 	ensureDefaultPromptFiles();
@@ -111,11 +110,11 @@ test("identity armor-break toggle swaps to armorBreakContent and defaults off", 
 
 	const settings = loadGlobalSettings();
 	assert.equal(settings.identityArmorBreak, false);
-	settings.identityArmorBreak = true;
-	saveGlobalSettings(settings);
+	const updated = updateGlobalSettings({ identityArmorBreak: true });
+	assert.equal(updated.identityArmorBreak, true);
 	assert.equal(loadGlobalSettings().identityArmorBreak, true);
-	settings.identityArmorBreak = false;
-	saveGlobalSettings(settings);
+	updateGlobalSettings({ identityArmorBreak: false });
+	assert.equal(loadGlobalSettings().identityArmorBreak, false);
 });
 
 test("jailbreak module injects trimmed topic table only when enabled", () => {
@@ -223,7 +222,7 @@ test("unified ban-words defaults to post-write tiered scanning with dedup and ti
 		projectRoot: tmpProj,
 	});
 	assert.ok(!promptOff.includes("【写后禁词参考】"));
-	const hits = scanTextForBanWords("他微微一笑，说白了就是作者专属禁词。", moduleIds, moduleOptions);
+	const hits = scanTextForBanWordHits("他微微一笑，说白了就是作者专属禁词。", moduleIds, moduleOptions).map((h) => h.word);
 	assert.ok(!hits.includes("微微"), "single use of frequent-tier word should not trigger in auto mode");
 	assert.ok(hits.includes("说白了"));
 	assert.ok(hits.includes("作者专属禁词"));
@@ -257,10 +256,10 @@ test("supports all 17 requested UI languages, /thinking command label, and updat
 	assert.ok(buildYoopLogo(t("zh-CN", "tagline")).join("\n").includes("开启你的Yarn Loop"));
 });
 
-test("project binding initializes .yoop with default ask permission and theme.md", () => {
+test("project binding initializes .yoop with config and theme.md (no project-level permission)", () => {
 	const proj = initYoopProject(tmpProj, { name: "测试书" });
 	assert.equal(isYoopProject(tmpProj), true);
-	assert.equal(proj.config.permission, "ask");
+	assert.equal("permission" in proj.config, false);
 	assert.ok(fs.existsSync(path.join(tmpProj, ".yoop", "theme.md")));
 	assert.equal(loadProject(tmpProj).config.name, "测试书");
 });
@@ -287,7 +286,7 @@ test("composes all 4 prompt layers in correct order", () => {
 });
 
 test("enforces 3-tier permissions: readonly blocks bash/write, ask confirms bash/write, auto allows both", () => {
-	assert.deepEqual(getActiveToolNamesForTier("readonly"), ["read", "ls", "find", "grep", "text_stats", "subagent", "send_message"]);
+	assert.deepEqual(getActiveToolNamesForTier("readonly"), ["read", "ls", "find", "grep", "text_stats", "subagent"]);
 	assert.deepEqual(getActiveToolNamesForTier("ask"), ["read", "ls", "find", "grep", "text_stats", "write", "edit", "bash", "subagent", "send_message"]);
 	assert.deepEqual(getActiveToolNamesForTier("auto"), ["read", "ls", "find", "grep", "text_stats", "write", "edit", "bash", "subagent", "send_message"]);
 
@@ -358,6 +357,8 @@ test("warns on flash/small models", () => {
 	assert.ok(getModelSizeHint({ provider: "deepseek", id: "deepseek-v4.1-flash" }));
 	assert.ok(getModelSizeHint({ provider: "lmstudio", id: "ornith-1.5-9b-uncensored" }));
 	assert.equal(getModelSizeHint({ provider: "anthropic", id: "claude-opus-5.5" }), null);
+	assert.equal(getModelSizeHint({ provider: "google", id: "gemini-2.5-pro" }), null);
+	assert.equal(getModelSizeHint({ provider: "minimax-cn", id: "MiniMax-M3" }), null);
 });
 
 test.after(() => {

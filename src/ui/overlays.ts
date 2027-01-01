@@ -6,12 +6,14 @@ import type {
 	PiEditor,
 	PiSelectItem,
 	PiSelectList,
+	PiSizeValue,
 	PiTerminal,
 	PiTuiAltScreen,
 	PiTuiModule,
 } from "../agent/pi-bridge.js";
 import type { DiffPreviewResult } from "../core/diff.js";
 import { LANGUAGES } from "../core/i18n.js";
+import type { TranslateFn } from "../core/i18n.js";
 import { getYoopPaths } from "../core/paths.js";
 import type { LanguageCode } from "../core/types.js";
 import { runDockedConfirm } from "./docked-prompt.js";
@@ -26,9 +28,9 @@ import { OptionList } from "./option-list.js";
 import { c, createSelectListTheme, selectedRowBg } from "./theme.js";
 
 export interface OverlayOpenOptions {
-	width?: string | number | undefined;
+	width?: PiSizeValue | undefined;
 	minWidth?: number | undefined;
-	maxHeight?: string | number | undefined;
+	maxHeight?: PiSizeValue | undefined;
 }
 
 export interface SelectMenuOptions extends OverlayOpenOptions {
@@ -48,7 +50,7 @@ export interface OverlayManagerDeps {
 	mainEditor: PiEditor;
 	promptDock?: PiContainer | undefined;
 	isRunning: () => boolean;
-	t: (key: string) => string;
+	t: TranslateFn;
 	getExternalEditor: () => string;
 	appendNotice: (msg: string, level?: "info" | "ok" | "warn" | "err") => void;
 }
@@ -157,7 +159,7 @@ export class OverlayManager {
 					isKeyRepeat: tuiLib.isKeyRepeat,
 					keyHelpers: tuiLib.Key,
 					selectedRowBg,
-				});
+				}, t("noMatch"));
 				if (sourceItems.length > 0 && initialIdx >= 0) {
 					next.setSelectedIndex(Math.min(initialIdx, sourceItems.length - 1));
 				}
@@ -337,6 +339,7 @@ export class OverlayManager {
 				allowLabel: this.deps.t("allow"),
 				denyLabel: this.deps.t("deny"),
 				footerHint: this.deps.t("hintConfirm"),
+				t: this.deps.t,
 			}),
 		);
 	}

@@ -1,7 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
+import { withFileLock } from "./file-lock.js";
 import { PROJECT_DIR_NAME, ensureDir, readJsonSafe, writeJsonAtomic, recordRecentProject } from "./paths.js";
-import type { LoadedProject, PermissionTier, ProjectConfig } from "./types.js";
+import type { LoadedProject, ModuleOptions, ProjectConfig } from "./types.js";
+
+export { isPathInside } from "./path-safety.js";
 
 export const DEFAULT_THEME_TEMPLATE = `# 主题提示词
 
@@ -26,10 +29,31 @@ export const DEFAULT_THEME_TEMPLATE = `# 主题提示词
 
 export interface InitProjectOptions {
 	name?: string | undefined;
-	permission?: PermissionTier | undefined;
 	mainPrompt?: string | null | undefined;
 	modules?: string[] | null | undefined;
 	themeContent?: string | undefined;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+export function parseProjectConfig(raw: unknown, defaultName: string): ProjectConfig {
+	if (!isPlainObject(raw)) return { name: defaultName, mainPrompt: null, modules: null };
+	const name = typeof raw.name === "string" && raw.name.trim() ? raw.name : defaultName;
+	const mainPrompt = typeof raw.mainPrompt === "string" ? raw.mainPrompt : null;
+	const modules =
+		Array.isArray(raw.modules) && raw.modules.every((m): m is string => typeof m === "string") ? [...raw.modules] : null;
+	const config: ProjectConfig = { name, mainPrompt, modules };
+	if (typeof raw.createdAt === "string") config.createdAt = raw.createdAt;
+	if (isPlainObject(raw.moduleOptions)) {
+		const moduleOptions: ModuleOptions = {};
+		for (const [key, value] of Object.entries(raw.moduleOptions)) {
+			if (isPlainObject(value)) moduleOptions[key] = value;
+		}
+		config.moduleOptions = moduleOptions;
+	}
+	return config;
 }
 
 export function getProjectConfigDir(projectRoot: string): string {
@@ -49,16 +73,6 @@ export function isYoopProject(dir: string | null | undefined): boolean {
 	return fs.existsSync(getProjectConfigDir(dir));
 }
 
-export function findYoopProjectUpward(startDir: string): string | null {
-	let cur = path.resolve(startDir);
-	while (true) {
-		if (isYoopProject(cur)) return cur;
-		const parent = path.dirname(cur);
-		if (parent === cur) return null;
-		cur = parent;
-	}
-}
-
 export function initYoopProject(
 	projectRoot: string,
 	options: InitProjectOptions = {},
@@ -69,15 +83,19 @@ export function initYoopProject(
 	ensureDir(metaDir);
 
 	const configFile = getProjectConfigFile(abs);
-	const existing = readJsonSafe<ProjectConfig | null>(configFile, null);
-	const config: ProjectConfig = existing ?? {
-		name: options.name || path.basename(abs),
-		createdAt: new Date().toISOString(),
-		permission: options.permission || "ask",
-		mainPrompt: options.mainPrompt ?? null,
-		modules: Array.isArray(options.modules) ? options.modules : null,
-	};
-	writeJsonAtomic(configFile, config);
+	const config = withFileLock(configFile, () => {
+		const existingRaw = readJsonSafe<unknown>(configFile, null);
+		const next: ProjectConfig = isPlainObject(existingRaw)
+			? parseProjectConfig(existingRaw, path.basename(abs))
+			: {
+					name: options.name || path.basename(abs),
+					createdAt: new Date().toISOString(),
+					mainPrompt: options.mainPrompt ?? null,
+					modules: Array.isArray(options.modules) ? options.modules : null,
+				};
+		writeJsonAtomic(configFile, next);
+		return next;
+	});
 
 	const themeFile = getProjectThemeFile(abs);
 	if (!fs.existsSync(themeFile)) {
@@ -94,30 +112,30 @@ export function loadProject(projectRoot: string): LoadedProject | null {
 	const metaDir = getProjectConfigDir(abs);
 	const configFile = getProjectConfigFile(abs);
 	const themeFile = getProjectThemeFile(abs);
-	const config = readJsonSafe<ProjectConfig>(configFile, {
-		name: path.basename(abs),
-		permission: "ask",
-		mainPrompt: null,
-		modules: null,
-	});
+	const rawConfig = readJsonSafe<unknown>(configFile, null);
+	const config = parseProjectConfig(rawConfig, path.basename(abs));
 	const theme = fs.existsSync(themeFile) ? fs.readFileSync(themeFile, "utf8") : "";
 	recordRecentProject(abs);
 	return { root: abs, metaDir, configFile, themeFile, config, theme };
 }
 
-export function saveProjectConfig(projectRoot: string, config: ProjectConfig): void {
-	writeJsonAtomic(getProjectConfigFile(projectRoot), config);
+export function patchProjectConfig(projectRoot: string, patch: Partial<ProjectConfig>): ProjectConfig {
+	const abs = path.resolve(projectRoot);
+	const configFile = getProjectConfigFile(abs);
+	return withFileLock(configFile, () => {
+		const current = parseProjectConfig(readJsonSafe<unknown>(configFile, null), path.basename(abs));
+		const raw: Record<string, unknown> = { ...current };
+		for (const [key, value] of Object.entries(patch)) {
+			if (value !== undefined) raw[key] = value;
+		}
+		const next = parseProjectConfig(raw, path.basename(abs));
+		writeJsonAtomic(configFile, next);
+		return next;
+	});
 }
 
 export function saveProjectTheme(projectRoot: string, content: string): void {
 	const themeFile = getProjectThemeFile(projectRoot);
 	ensureDir(path.dirname(themeFile));
 	fs.writeFileSync(themeFile, content, "utf8");
-}
-
-export function isPathInside(targetPath: string, rootDir: string): boolean {
-	const absTarget = path.resolve(targetPath);
-	const absRoot = path.resolve(rootDir);
-	const rel = path.relative(absRoot, absTarget);
-	return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 }

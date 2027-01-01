@@ -1,6 +1,6 @@
 import { getLanguageMeta } from "../../core/i18n.js";
-import { saveGlobalSettings } from "../../core/paths.js";
-import { saveProjectConfig } from "../../core/project.js";
+import { updateGlobalSettings } from "../../core/paths.js";
+import { patchProjectConfig } from "../../core/project.js";
 import {
 	BAN_WORD_TIER_LABELS,
 	getBanWordsConfig,
@@ -22,7 +22,7 @@ function setBanWordsOption(ctx: MenuContext, patch: Partial<BanWordsConfig>): vo
 	}
 	const cur = getBanWordsConfig(project.config.moduleOptions);
 	project.config.moduleOptions["hard-ban-words"] = { ...cur, ...patch };
-	saveProjectConfig(project.root, project.config);
+	patchProjectConfig(project.root, { moduleOptions: project.config.moduleOptions });
 }
 
 export function toggleModuleId(ctx: MenuContext, modId: string): void {
@@ -40,7 +40,7 @@ export function toggleModuleId(ctx: MenuContext, modId: string): void {
 		}
 	}
 	project.config.modules = [...nextSet];
-	saveProjectConfig(project.root, project.config);
+	patchProjectConfig(project.root, { modules: project.config.modules });
 	ctx.updateStatusBar();
 }
 
@@ -64,20 +64,21 @@ export async function openModuleDetail(ctx: MenuContext, modId: string): Promise
 
 		const previewLines: string[] = [];
 		if (detail.summary) {
-			previewLines.push(c.muted(`${ctx.t("summary")}：`) + c.text(detail.summary));
+			previewLines.push(c.muted(ctx.t("labelPrefix", { label: ctx.t("summary") })) + c.text(detail.summary));
 		}
 		if (isBanHub && banEff) {
 			const sources = banEff.activePresets.map((p) => `${p.label}(${p.count})`);
-			if (banEff.customWords.length > 0) sources.push(`自定义(${banEff.customWords.length})`);
+			if (banEff.customWords.length > 0) sources.push(ctx.t("customSourceTag", { n: banEff.customWords.length }));
+			const counts = ctx.t("banCountSummary", { words: banEff.words.length, patterns: banEff.patterns.length });
 			previewLines.push(
-				c.muted(`${ctx.t("banWordsList")}：`) +
-					`${banEff.words.length} 词 / ${banEff.patterns.length} 句式` +
+				c.muted(ctx.t("labelPrefix", { label: ctx.t("banWordsList") })) +
+					counts +
 					(sources.length > 0 ? `  ${c.subtle(sources.join(" · "))}` : ""),
 			);
 		} else if (isBanPreset) {
 			previewLines.push(
 				c.subtle(
-					`${ctx.t("readonlyPresetTag")} · ${ctx.t("feedsIntoBanHub")} · ${detail.words.length} 词 / ${detail.patterns.length} 句式`,
+					`${ctx.t("readonlyPresetTag")} · ${ctx.t("feedsIntoBanHub")} · ${ctx.t("banCountSummary", { words: detail.words.length, patterns: detail.patterns.length })}`,
 				),
 			);
 		} else {
@@ -85,7 +86,7 @@ export async function openModuleDetail(ctx: MenuContext, modId: string): Promise
 			if (bodyLines.length > 0) {
 				const snippet = bodyLines.slice(0, 4).join("\n");
 				const more = bodyLines.length > 4 ? `\n${c.subtle(`… (+${bodyLines.length - 4})`)}` : "";
-				previewLines.push(`${c.muted(`${ctx.t("appliedContent")}：`)}\n${c.subtle(snippet)}${more}`);
+				previewLines.push(`${c.muted(ctx.t("labelPrefix", { label: ctx.t("appliedContent") }))}\n${c.subtle(snippet)}${more}`);
 			}
 		}
 		const headerNode = new ctx.tuiLib.Text(previewLines.join("\n\n"), 0, 0);
@@ -93,7 +94,10 @@ export async function openModuleDetail(ctx: MenuContext, modId: string): Promise
 		const options: Array<PiSelectItem<string>> = [
 			{
 				value: "toggle",
-				label: `${ctx.t("status")}：${enabled ? `[✓] ${ctx.t("enabled")}` : `[ ] ${ctx.t("disabled")}`}`,
+				label: ctx.t("settingValueNotice", {
+					label: ctx.t("status"),
+					value: enabled ? `[✓] ${ctx.t("enabled")}` : `[ ] ${ctx.t("disabled")}`,
+				}),
 			},
 		];
 
@@ -101,15 +105,18 @@ export async function openModuleDetail(ctx: MenuContext, modId: string): Promise
 			options.push(
 				{
 					value: "ban_tier_mode",
-					label: `${ctx.t("banTierMode")}：${ctx.t(`tier_${banEff.tierMode}`)}`,
+					label: ctx.t("settingValueNotice", { label: ctx.t("banTierMode"), value: ctx.t(`tier_${banEff.tierMode}`) }),
 				},
 				{
 					value: "ban_action",
-					label: `${ctx.t("onWriteAction")}：${ctx.t(`action_${banEff.onWriteAction}`)}`,
+					label: ctx.t("settingValueNotice", { label: ctx.t("onWriteAction"), value: ctx.t(`action_${banEff.onWriteAction}`) }),
 				},
 				{
 					value: "ban_inject",
-					label: `${ctx.t("promptInject")}：${banEff.injectInPrompt ? ctx.t("on") : ctx.t("off")}`,
+					label: ctx.t("settingValueNotice", {
+						label: ctx.t("promptInject"),
+						value: banEff.injectInPrompt ? ctx.t("on") : ctx.t("off"),
+					}),
 				},
 				{
 					value: "ban_view",
@@ -130,7 +137,7 @@ export async function openModuleDetail(ctx: MenuContext, modId: string): Promise
 				const curCode = ps.moduleOptions["cot-language"]?.language ?? ps.defaultCotLanguage;
 				options.push({
 					value: "cot_lang",
-					label: `${ctx.t("cotLanguage")}：${getLanguageMeta(curCode).nativeName}`,
+					label: ctx.t("settingValueNotice", { label: ctx.t("cotLanguage"), value: getLanguageMeta(curCode).nativeName }),
 				});
 			}
 			options.push({ value: "view", label: ctx.t("viewFullContent") });
@@ -180,7 +187,7 @@ export async function openModuleDetail(ctx: MenuContext, modId: string): Promise
 				`### ${ctx.t("summary")}`,
 				detail.summary || ctx.t("empty"),
 				"",
-				`### ${ctx.t("banWordsList")}（去重后共 ${banEff.words.length} 词 / ${banEff.patterns.length} 句式）`,
+				`### ${ctx.t("banWordsList")}${ctx.t("banWordsDedupCount", { words: banEff.words.length, patterns: banEff.patterns.length })}`,
 			];
 			if (banEff.words.length > 0) {
 				lines.push(
@@ -197,24 +204,26 @@ export async function openModuleDetail(ctx: MenuContext, modId: string): Promise
 			if (banEff.patterns.length > 0) {
 				lines.push(
 					"",
-					"### 禁用句式",
-					...banEff.patterns.map((p) => `- 「${p}」  \`${[...(banEff.patternSources.get(p) ?? [])].join(" + ")}\``),
+					ctx.t("bannedPatternsHeading"),
+					...banEff.patterns.map((p) => `- ${p}  \`${[...(banEff.patternSources.get(p) ?? [])].join(" + ")}\``),
 				);
 			}
 			lines.push(
 				"",
 				`### ${ctx.t("appliedContent")}`,
-				banEff.injectInPrompt ? detail.resolvedContent : `（${ctx.t("promptInject")}：${ctx.t("off")}）`,
+				banEff.injectInPrompt
+					? detail.resolvedContent
+					: `(${ctx.t("labelPrefix", { label: ctx.t("promptInject") })}${ctx.t("off")})`,
 			);
 			await ctx.overlays.showPreview(detail.label, lines.join("\n"));
 		} else if (picked === "ban_edit_custom" && banEff) {
 			const edited = await ctx.overlays.editTextInlineModal(
 				ctx.t("editCustomBanWords"),
-				"每行一个词，或用逗号 / 顿号分隔",
+				ctx.t("customBanWordsHint"),
 				banEff.customWords.join("\n"),
 			);
 			if (edited !== null) {
-				const parsed = [...new Set(edited.split(/[\r\n,，、]+/).map((s) => s.trim()).filter(Boolean))];
+				const parsed = [...new Set(edited.split(/[\r\n,\uFF0C\u3001]+/).map((s) => s.trim()).filter(Boolean))];
 				setBanWordsOption(ctx, { customWords: parsed });
 				ctx.appendNotice(`${ctx.t("saved")} (${parsed.length})`, "ok");
 			}
@@ -226,9 +235,9 @@ export async function openModuleDetail(ctx: MenuContext, modId: string): Promise
 					project.config.moduleOptions = {};
 				}
 				project.config.moduleOptions["cot-language"] = { language: pickedLang };
-				saveProjectConfig(project.root, project.config);
+				patchProjectConfig(project.root, { moduleOptions: project.config.moduleOptions });
 				ctx.globalSettings.defaultCotLanguage = pickedLang;
-				saveGlobalSettings(ctx.globalSettings);
+				updateGlobalSettings({ defaultCotLanguage: pickedLang });
 			}
 		} else if (picked === "view") {
 			const fullMd = [
@@ -245,7 +254,7 @@ export async function openModuleDetail(ctx: MenuContext, modId: string): Promise
 					saveRawModuleJson(modId, next);
 					return true;
 				} catch (err) {
-					ctx.appendNotice(`JSON 无效：${err instanceof Error ? err.message : String(err)}`, "err");
+					ctx.appendNotice(ctx.t("jsonInvalid", { error: err instanceof Error ? err.message : String(err) }), "err");
 					return false;
 				}
 			});

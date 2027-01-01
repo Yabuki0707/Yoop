@@ -5,10 +5,45 @@ import type {
 	PiTuiModule,
 } from "../agent/pi-bridge.js";
 import type { ThinkingCleanEntryUpdate } from "../agent/thinking-clean.js";
+import type { TranslateFn } from "../core/i18n.js";
 import type { ThinkingDisplayMode } from "../core/types.js";
 import { c } from "./theme.js";
 
 const STREAMING_TAIL_LINES = 10;
+const STREAMING_TAIL_SOURCE_LINES = STREAMING_TAIL_LINES * 2;
+const STREAMING_TAIL_MIN_CHARS = 2048;
+
+function trimmedLength(text: string): number {
+	let start = 0;
+	let end = text.length;
+	while (start < end && /\s/.test(text[start]!)) start++;
+	while (end > start && /\s/.test(text[end - 1]!)) end--;
+	return end - start;
+}
+
+function tailSourceLines(text: string, maxLines: number, maxChars: number): string {
+	let end = text.length;
+	while (end > 0 && /\s/.test(text[end - 1]!)) end--;
+	let start = end;
+	let newlines = 0;
+	while (start > 0) {
+		start--;
+		if (text[start] === "\n") {
+			newlines++;
+			if (newlines >= maxLines) {
+				start++;
+				break;
+			}
+		}
+	}
+	if (end - start > maxChars) {
+		start = end - maxChars;
+	}
+	if (start === 0) {
+		while (start < end && /\s/.test(text[start]!)) start++;
+	}
+	return text.slice(start, end);
+}
 
 interface ThinkingBlockState {
 	text: string;
@@ -30,13 +65,8 @@ export class ThinkingBlockController {
 		private readonly tui: PiTuiAltScreen,
 		private readonly transcript: PiContainer,
 		private readonly getDisplayMode: () => ThinkingDisplayMode,
-		private readonly t: (key: string) => string = (k) => k,
+		private readonly t: TranslateFn,
 	) {}
-
-	private label(key: string, fallback: string): string {
-		const v = this.t(key);
-		return v === key ? fallback : v;
-	}
 
 	private renderBlockLines(state: ThinkingBlockState, width: number): string[] {
 		const mode = this.getDisplayMode();
@@ -48,7 +78,7 @@ export class ThinkingBlockController {
 		}
 
 		const w = Math.max(20, width);
-		const charCount = state.text.trim().length;
+		const charCount = trimmedLength(state.text);
 		const secs =
 			state.startedAt !== null
 				? Math.max(1, Math.round(((state.endedAt ?? Date.now()) - state.startedAt) / 1000))
@@ -57,17 +87,17 @@ export class ThinkingBlockController {
 		const metaParts: string[] = [];
 		if (secs !== null) metaParts.push(`${secs}s`);
 		if (state.cleanedLabel === "stripped") {
-			metaParts.push(this.label("thinkingStripped", "已清空"));
+			metaParts.push(this.t("thinkingStripped"));
 		} else if (charCount > 0) {
-			metaParts.push(`${charCount}${this.label("chars", "字")}`);
+			metaParts.push(`${charCount}${this.t("chars")}`);
 		}
 		if (state.cleanedLabel === "cleaned") {
-			metaParts.push(this.label("thinkingCleaned", "已洁净"));
+			metaParts.push(this.t("thinkingCleaned"));
 		}
 		const metaSuffix = metaParts.length > 0 ? c.subtle(` · ${metaParts.join(" · ")}`) : "";
 
 		if (state.cleanedLabel === "stripped") {
-			return [`  ${c.subtle("◇")} ${c.muted(this.label("thinkingDone", "思考"))}${metaSuffix}`];
+			return [`  ${c.subtle("◇")} ${c.muted(this.t("thinkingDone"))}${metaSuffix}`];
 		}
 
 		const expanded = state.streaming
@@ -77,18 +107,23 @@ export class ThinkingBlockController {
 				: mode === "expanded";
 
 		if (!expanded) {
-			const hint = c.subtle(`（${this.label("thinkingHiddenHint", "Ctrl+T 展开")}）`);
-			return [`  ${c.subtle("▸")} ${c.muted(this.label("thinkingDone", "思考"))}${metaSuffix} ${hint}`];
+			const hint = c.subtle(`(${this.t("thinkingHiddenHint")})`);
+			return [`  ${c.subtle("▸")} ${c.muted(this.t("thinkingDone"))}${metaSuffix} ${hint}`];
 		}
 
 		const headerText = state.streaming
-			? `  ${c.accent("◇")} ${c.muted(this.label("thinking", "思考中"))}${metaSuffix}`
-			: `  ${c.subtle("▾")} ${c.muted(this.label("thinkingDone", "思考"))}${metaSuffix}`;
-
-		const body = state.text.trim();
-		if (!body) return [headerText];
+			? `  ${c.accent("◇")} ${c.muted(this.t("thinking"))}${metaSuffix}`
+			: `  ${c.subtle("▾")} ${c.muted(this.t("thinkingDone"))}${metaSuffix}`;
 
 		const bodyWidth = Math.max(12, w - 6);
+		const body = state.streaming
+			? tailSourceLines(
+					state.text,
+					STREAMING_TAIL_SOURCE_LINES,
+					Math.max(STREAMING_TAIL_MIN_CHARS, STREAMING_TAIL_LINES * bodyWidth * 2),
+				)
+			: state.text.trim();
+		if (!body) return [headerText];
 		const wrapped = new this.tuiLib.Text(body, 0, 0).render(bodyWidth);
 		const visible =
 			state.streaming && wrapped.length > STREAMING_TAIL_LINES

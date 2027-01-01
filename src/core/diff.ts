@@ -14,7 +14,77 @@ export interface DiffPreviewResult {
 
 function splitLines(text: string): string[] {
 	if (!text) return [];
-	return text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+	const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+	if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+	return lines;
+}
+
+export interface TextReplacement {
+	oldText: string;
+	newText: string;
+}
+
+function asReplacement(value: unknown): TextReplacement | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const obj = value as Record<string, unknown>;
+	return typeof obj.oldText === "string" && typeof obj.newText === "string"
+		? { oldText: obj.oldText, newText: obj.newText }
+		: null;
+}
+
+export function extractEditReplacements(input: Record<string, unknown> | undefined): TextReplacement[] {
+	const raw = input?.edits;
+	if (!Array.isArray(raw)) return [];
+	const out: TextReplacement[] = [];
+	for (const item of raw) {
+		const rep = asReplacement(item);
+		if (rep) out.push(rep);
+	}
+	return out;
+}
+
+export function getMutationPayloadText(toolName: string, input: Record<string, unknown> | undefined): string {
+	const name = toolName.toLowerCase();
+	if (name === "write") {
+		const raw = input?.content;
+		return typeof raw === "string" ? raw : String(raw ?? "");
+	}
+	if (name === "edit") {
+		return extractEditReplacements(input)
+			.map((e) => e.newText)
+			.join("\n");
+	}
+	return "";
+}
+
+function normalizeLineEndings(text: string): string {
+	return text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+}
+
+function applyReplacementsToText(before: string, replacements: readonly TextReplacement[]): string | null {
+	const base = normalizeLineEndings(before);
+	const matches: Array<{ index: number; length: number; newText: string }> = [];
+	for (const rep of replacements) {
+		const oldText = normalizeLineEndings(rep.oldText);
+		if (!oldText) return null;
+		const index = base.indexOf(oldText);
+		if (index === -1) return null;
+		if (base.indexOf(oldText, index + 1) !== -1) return null;
+		matches.push({ index, length: oldText.length, newText: normalizeLineEndings(rep.newText) });
+	}
+	matches.sort((a, b) => a.index - b.index);
+	for (let i = 1; i < matches.length; i++) {
+		const prev = matches[i - 1]!;
+		const cur = matches[i]!;
+		if (prev.index + prev.length > cur.index) return null;
+	}
+	let out = "";
+	let cursor = 0;
+	for (const m of matches) {
+		out += base.slice(cursor, m.index) + m.newText;
+		cursor = m.index + m.length;
+	}
+	return out + base.slice(cursor);
 }
 
 function computeLcsOps(a: readonly string[], b: readonly string[]): Array<{ kind: "ctx" | "add" | "del"; text: string }> {
@@ -153,16 +223,13 @@ export function previewMutationDiff(
 	const before = exists ? fs.readFileSync(targetPath, "utf8") : null;
 
 	if (name === "write") {
-		const content = typeof input?.content === "string" ? input.content : String(input?.content ?? "");
-		return buildLineDiffPreview(before, content);
+		return buildLineDiffPreview(before, getMutationPayloadText("write", input));
 	}
 
 	if (before === null) return null;
-	const oldText = typeof input?.oldText === "string" ? input.oldText : "";
-	const newText = typeof input?.newText === "string" ? input.newText : "";
-	if (!oldText) return null;
-	const idx = before.indexOf(oldText);
-	if (idx === -1) return buildLineDiffPreview(oldText, newText);
-	const after = `${before.slice(0, idx)}${newText}${before.slice(idx + oldText.length)}`;
+	const replacements = extractEditReplacements(input);
+	if (replacements.length === 0) return null;
+	const after = applyReplacementsToText(before, replacements);
+	if (after === null) return null;
 	return buildLineDiffPreview(before, after);
 }

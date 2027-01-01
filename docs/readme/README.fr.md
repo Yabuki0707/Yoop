@@ -24,7 +24,7 @@
 
 <br/>
 
-[![Version](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=VERSION)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
+[![Version](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=VERSION)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CI%20V%C3%89RIF)](https://github.com/Yabuki0707/Yoop/actions)
 [![Licence](https://img.shields.io/badge/LICENCE-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](../../LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -39,7 +39,7 @@
 [![🧱 Prompts en 6 couches](https://img.shields.io/badge/%F0%9F%A7%B1_Prompts_en_6_couches-18181B?style=for-the-badge)](#1-prompts-modulaires-en-6-couches-fa%C3%A7on-lego-avec-rechargement-%C3%A0-chaud-prompt)
 [![🧠 Pensée native](https://img.shields.io/badge/%F0%9F%A7%A0_Pens%C3%A9e_native-18181B?style=for-the-badge)](#2-cha%C3%AEne-de-pens%C3%A9e-en-langue-maternelle--think-clean-pour-pr%C3%A9server-la-puret%C3%A9-de-votre-langue)
 [![🪝 Hooks](https://img.shields.io/badge/%F0%9F%AA%9D_Hooks-18181B?style=for-the-badge)](#3-hooks-de-cycle-de-vie-d%C3%A9terministes-hooks)
-[![📦 Release v1.0.4](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.0.4-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
+[![📦 Release v1.1.0](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.0-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
 
 <br/>
 
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### Pas à l'aise avec le terminal ? Téléchargez l'archive Release
 
-Rendez-vous sur [**Releases v1.0.4**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4) pour télécharger `yoop-v1.0.4.zip`, extrayez l'archive puis double-cliquez simplement sur **`双击安装-Windows.cmd`** pour terminer l'installation.
+Rendez-vous sur [**Releases v1.1.0**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0) pour télécharger `yoop-v1.1.0.zip`, extrayez l'archive puis double-cliquez simplement sur **`双击安装-Windows.cmd`** pour terminer l'installation.
 
 ### Développeurs / installation depuis les sources
 
@@ -186,7 +186,7 @@ Conçues selon le principe de divulgation progressive, sans aucune dépendance e
 ## 📋 Récapitulatif détaillé (cliquer pour déplier)
 
 <details>
-<summary><b>⌨️ Aide-mémoire complet des commandes slash (19 commandes principales)</b></summary>
+<summary><b>⌨️ Aide-mémoire complet des commandes slash (20 commandes principales)</b></summary>
 
 | Commande | Description |
 |---|---|

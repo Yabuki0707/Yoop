@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { HookEventName, HookRule } from "./hooks.js";
-import { ensureDir, getYoopPaths } from "./paths.js";
+import { ensureDir, getYoopHome, getYoopPaths } from "./paths.js";
+import { syncSeedFiles, type SeedFile } from "./seed.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SEED_HOOK_SCRIPTS_DIR = path.resolve(__dirname, "..", "..", "data", "hook-scripts");
@@ -63,18 +64,25 @@ export const HOOK_PRESETS: readonly HookPreset[] = [
 	},
 ];
 
+const initializedHomes = new Set<string>();
+
 export function ensureDefaultHookScripts(): string {
 	const dstDir = getYoopPaths().hookScriptsDir;
+	const home = getYoopHome();
+	if (initializedHomes.has(home)) return dstDir;
 	ensureDir(dstDir);
-	if (!fs.existsSync(SEED_HOOK_SCRIPTS_DIR)) return dstDir;
-	for (const entry of fs.readdirSync(SEED_HOOK_SCRIPTS_DIR, { withFileTypes: true })) {
-		if (!entry.isFile() || !entry.name.endsWith(".mjs")) continue;
-		const src = path.join(SEED_HOOK_SCRIPTS_DIR, entry.name);
-		const dst = path.join(dstDir, entry.name);
-		if (!fs.existsSync(dst)) {
-			fs.copyFileSync(src, dst);
+	const entries: SeedFile[] = [];
+	if (fs.existsSync(SEED_HOOK_SCRIPTS_DIR)) {
+		for (const entry of fs.readdirSync(SEED_HOOK_SCRIPTS_DIR, { withFileTypes: true })) {
+			if (!entry.isFile() || !entry.name.endsWith(".mjs")) continue;
+			entries.push({
+				relPath: `hook-scripts/${entry.name}`,
+				srcPath: path.join(SEED_HOOK_SCRIPTS_DIR, entry.name),
+			});
 		}
 	}
+	syncSeedFiles(entries);
+	initializedHomes.add(home);
 	return dstDir;
 }
 

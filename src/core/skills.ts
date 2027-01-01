@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ensureDir, getSharedAgentsSkillsDir, getYoopPaths, PROJECT_DIR_NAME } from "./paths.js";
+import { getSharedAgentsSkillsDir, getYoopHome, getYoopPaths, PROJECT_DIR_NAME } from "./paths.js";
+import { syncSeedFiles, type SeedFile } from "./seed.js";
 import type { SkillRecord, SkillSource } from "./types.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -74,23 +75,25 @@ export function parseSkillFrontmatter(markdown: string): ParsedSkillFrontmatter 
 	};
 }
 
-function copyTreeIfMissing(srcDir: string, dstDir: string): void {
+const initializedHomes = new Set<string>();
+
+function collectSeedSkillFiles(srcDir: string, relPrefix: string, out: SeedFile[]): void {
 	if (!fs.existsSync(srcDir)) return;
-	ensureDir(dstDir);
 	for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
 		const srcPath = path.join(srcDir, entry.name);
-		const dstPath = path.join(dstDir, entry.name);
-		if (entry.isDirectory()) {
-			copyTreeIfMissing(srcPath, dstPath);
-		} else if (entry.isFile() && !fs.existsSync(dstPath)) {
-			fs.copyFileSync(srcPath, dstPath);
-		}
+		const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+		if (entry.isDirectory()) collectSeedSkillFiles(srcPath, rel, out);
+		else if (entry.isFile()) out.push({ relPath: `skills/${rel}`, srcPath });
 	}
 }
 
 export function ensureDefaultSkills(): void {
-	const paths = getYoopPaths();
-	copyTreeIfMissing(SEED_SKILLS_DIR, paths.skillsDir);
+	const home = getYoopHome();
+	if (initializedHomes.has(home)) return;
+	const entries: SeedFile[] = [];
+	collectSeedSkillFiles(SEED_SKILLS_DIR, "", entries);
+	syncSeedFiles(entries);
+	initializedHomes.add(home);
 }
 
 function loadSkillFile(filePath: string, baseDir: string, source: SkillSource): SkillRecord | null {
@@ -166,17 +169,44 @@ export function getAllowedSkillReadRoots(projectRoot?: string | undefined): stri
 	return roots;
 }
 
+interface SkillsCacheEntry {
+	rootSignature: string;
+	fileSignature: string;
+	records: SkillRecord[];
+}
+
+const skillsCache = new Map<string, SkillsCacheEntry>();
+
+function statSignature(filePaths: readonly string[]): string {
+	return filePaths
+		.map((filePath) => {
+			try {
+				const stat = fs.statSync(filePath);
+				return `${filePath}:${stat.mtimeMs}:${stat.size}`;
+			} catch {
+				return `${filePath}:-`;
+			}
+		})
+		.join("|");
+}
+
 export function listSkills(projectRoot?: string | undefined): SkillRecord[] {
 	ensureDefaultSkills();
-	const byName = new Map<string, SkillRecord>();
-
 	const sources: Array<{ dir: string; source: SkillSource }> = [];
 	if (projectRoot) {
 		sources.push({ dir: getProjectSkillsDir(projectRoot), source: "project" });
 	}
 	sources.push({ dir: getYoopPaths().skillsDir, source: "global" });
 	sources.push({ dir: getSharedAgentsSkillsDir(), source: "shared" });
+	const cacheKey = sources.map((s) => `${s.source}:${path.resolve(s.dir)}`).join("|");
+	const rootSignature = statSignature(sources.map((s) => path.resolve(s.dir)));
+	const cached = skillsCache.get(cacheKey);
+	if (cached && cached.rootSignature === rootSignature) {
+		const fileSignature = statSignature(cached.records.map((r) => r.filePath));
+		if (fileSignature === cached.fileSignature) return cached.records;
+	}
 
+	const byName = new Map<string, SkillRecord>();
 	for (const { dir, source } of sources) {
 		for (const skill of scanSkillsDir(dir, source)) {
 			if (!byName.has(skill.name)) {
@@ -184,8 +214,13 @@ export function listSkills(projectRoot?: string | undefined): SkillRecord[] {
 			}
 		}
 	}
-
-	return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+	const records = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+	skillsCache.set(cacheKey, {
+		rootSignature,
+		fileSignature: statSignature(records.map((r) => r.filePath)),
+		records,
+	});
+	return records;
 }
 
 export function readSkillContent(skill: SkillRecord): string {

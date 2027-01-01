@@ -24,6 +24,7 @@ import {
 	findPresetForRule,
 	HOOK_PRESETS,
 } from "../dist/core/hook-presets.js";
+import { trustProjectHooks } from "../dist/core/project-trust.js";
 import { SLASH_COMMANDS } from "../dist/ui/commands.js";
 
 function withTempEnv(fn) {
@@ -34,6 +35,7 @@ function withTempEnv(fn) {
 	fs.mkdirSync(path.join(project, ".yoop"), { recursive: true });
 	const prevHome = process.env.YOOP_HOME;
 	process.env.YOOP_HOME = home;
+	trustProjectHooks(project);
 	try {
 		return fn({ root, home, project });
 	} finally {

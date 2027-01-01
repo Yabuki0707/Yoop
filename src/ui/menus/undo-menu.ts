@@ -18,7 +18,7 @@ export async function runUndoMenu(ctx: MenuContext): Promise<void> {
 
 	const checkpoints = agentHandle.checkpointStore.list();
 	if (checkpoints.length === 0) {
-		ctx.appendNotice("暂无可撤回的文件修改快照", "info");
+		ctx.appendNotice(ctx.t("undoNoSnapshots"), "info");
 		return;
 	}
 
@@ -26,36 +26,52 @@ export async function runUndoMenu(ctx: MenuContext): Promise<void> {
 	const items = [
 		{
 			value: "__latest__",
-			label: `↩ 撤回最近一次修改 · ${latest.relPath}`,
-			description: `${formatTime(latest.timestamp)} · ${latest.existed ? "恢复旧内容" : "删除新建文件"}`,
+			label: ctx.t("undoLatestLabel", { path: latest.relPath }),
+			description: ctx.t("undoLatestDesc", {
+				time: formatTime(latest.timestamp),
+				action: latest.existed ? ctx.t("undoRestoreOld") : ctx.t("undoDeleteNew"),
+			}),
 		},
 		...checkpoints.map((cp, idx) => ({
 			value: cp.id,
 			label: `#${idx + 1}  ${formatTime(cp.timestamp)} · ${cp.relPath}`,
-			description: `${cp.toolName} · 回滚至此及之后共 ${idx + 1} 次修改`,
+			description: ctx.t("undoItemDesc", { tool: cp.toolName, count: idx + 1 }),
 		})),
 	];
 
 	const picked = await ctx.overlays.selectMenu(ctx.t("cmd_undo"), items, {
-		subtitle: `共 ${checkpoints.length} 个文件快照（自动在 write / edit 前保存）`,
+		subtitle: ctx.t("undoSubtitle", { count: checkpoints.length }),
 		maxVisible: 12,
 		width: "78%",
 	});
 	if (!picked) return;
 
-	const res =
+	let res =
 		picked === "__latest__"
 			? agentHandle.checkpointStore.undoLatest()
 			: agentHandle.checkpointStore.undoTo(picked);
 
+	if (!res.ok && res.code === "STALE") {
+		const detail = ctx.t("undoStaleDetail", { reason: res.reason ?? ctx.t("fileModifiedManually") });
+		const approved = await ctx.overlays.confirmDialog(ctx.t("undoStaleTitle"), detail);
+		if (!approved) {
+			ctx.appendNotice(ctx.t("undoCancelled"), "warn");
+			return;
+		}
+		res =
+			picked === "__latest__"
+				? agentHandle.checkpointStore.undoLatest({ force: true })
+				: agentHandle.checkpointStore.undoTo(picked, { force: true });
+	}
+
 	if (!res.ok) {
-		ctx.appendNotice(res.reason ?? "撤回失败", "err");
+		ctx.appendNotice(res.reason ?? ctx.t("undoFailed"), "err");
 		return;
 	}
 
 	for (const filePath of res.restoredFiles) {
 		agentHandle.fingerprintStore.recordFromDisk(filePath);
 	}
-	const names = res.restoredFiles.map((f) => path.basename(f)).join("、");
-	ctx.appendNotice(`已撤回 ${res.restoredCount} 次修改，恢复文件：${names}`, "ok");
+	const names = res.restoredFiles.map((f) => path.basename(f)).join(ctx.t("listSep"));
+	ctx.appendNotice(ctx.t("undoDoneNotice", { count: res.restoredCount, files: names }), "ok");
 }

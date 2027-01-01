@@ -1,5 +1,5 @@
 import path from "node:path";
-import { isPathInside } from "./project.js";
+import { isPathInside, resolveToolPath } from "./path-safety.js";
 
 export type SubagentFilesResult =
 	| { ok: true; validFiles: string[]; section: string }
@@ -20,8 +20,8 @@ export function validateAndFormatSubagentFiles(
 	for (const raw of files) {
 		const trimmed = typeof raw === "string" ? raw.trim() : "";
 		if (!trimmed) continue;
-		const resolved = path.isAbsolute(trimmed) ? path.resolve(trimmed) : path.resolve(rootAbs, trimmed);
-		if (!isPathInside(resolved, rootAbs)) {
+		const resolved = resolveToolPath(trimmed, rootAbs);
+		if (!resolved || !isPathInside(resolved, rootAbs)) {
 			return { ok: false, reason: `子代理文件清单越界（超出项目目录）：${trimmed}` };
 		}
 		const rel = path.relative(rootAbs, resolved).replace(/\\/g, "/");

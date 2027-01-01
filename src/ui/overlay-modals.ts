@@ -1,12 +1,16 @@
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type {
 	PiComponent,
 	PiSelectItem,
+	PiSizeValue,
 	PiTerminal,
 	PiTuiAltScreen,
 	PiTuiModule,
 } from "../agent/pi-bridge.js";
-import { openExternalEditorSync } from "./editor-launch.js";
+import type { TranslateFn } from "../core/i18n.js";
+import { openExternalEditorSync, type ExternalEditorResult } from "./editor-launch.js";
 import { c, createEditorTheme, createMarkdownTheme, overlayBg, shortPath } from "./theme.js";
 
 export function makeOverlayCard(
@@ -73,19 +77,19 @@ export interface ModalHost {
 	tuiLib: PiTuiModule;
 	tui: PiTuiAltScreen;
 	terminal: PiTerminal;
-	t: (key: string) => string;
+	t: TranslateFn;
 	getExternalEditor: () => string;
 	appendNotice: (msg: string, level?: "info" | "ok" | "warn" | "err") => void;
 	openOverlay: (
 		component: PiComponent,
-		options?: { width?: string | number | undefined; minWidth?: number | undefined; maxHeight?: string | number | undefined },
+		options?: { width?: PiSizeValue | undefined; minWidth?: number | undefined; maxHeight?: PiSizeValue | undefined },
 	) => { close: () => void };
 	selectMenu: (title: string, items: Array<PiSelectItem<string>>, opts?: { subtitle?: string }) => Promise<string | null>;
 }
 
 export async function showPreviewModal(host: ModalHost, title: string, content: string): Promise<void> {
 	const { tuiLib, tui, terminal, t } = host;
-	const md = new tuiLib.Markdown(content || "（空）", 0, 0, createMarkdownTheme());
+	const md = new tuiLib.Markdown(content || t("empty"), 0, 0, createMarkdownTheme());
 	let scrollOffset = 0;
 	const termH = (): number => Math.max(12, terminal.rows ?? 24);
 	const viewRows = (): number => Math.max(6, Math.floor(termH() * 0.72) - 5);
@@ -222,15 +226,31 @@ export async function editPromptFileModal(
 		return false;
 	}
 	if (mode === "external") {
-		if (!fs.existsSync(filePath)) saveFn(currentText || "");
-		const res = openExternalEditorSync(filePath, extEditor, terminal);
+		const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "yoop-edit-"));
+		const tmpFile = path.join(tmpDir, path.basename(filePath));
+		let res: ExternalEditorResult;
+		let updated = "";
+		try {
+			fs.writeFileSync(tmpFile, currentText || "", "utf8");
+			res = openExternalEditorSync(tmpFile, extEditor, terminal);
+			if (res.ok) updated = fs.readFileSync(tmpFile, "utf8");
+		} catch (err) {
+			res = { ok: false, error: err instanceof Error ? err.message : String(err) };
+		} finally {
+			fs.rmSync(tmpDir, { recursive: true, force: true });
+		}
 		tui.start();
 		tui.requestRender(true);
 		if (!res.ok) {
-			appendNotice(`${t("error")}: ${res.error ?? ""}`, "err");
+			const detail =
+				res.errorCode === "signal"
+					? t("editorSignal", { signal: res.signal ?? "" })
+					: res.errorCode === "exit"
+						? t("editorExit", { status: res.status ?? t("unknown") })
+						: (res.error ?? "");
+			appendNotice(`${t("error")}: ${detail}`, "err");
 			return false;
 		}
-		const updated = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : "";
 		if (saveFn(updated) === false) return false;
 		appendNotice(`${t("saved")}: ${title}`, "ok");
 		return true;

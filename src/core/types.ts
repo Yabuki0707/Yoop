@@ -38,9 +38,9 @@ export interface PermissionState {
 export type ToolPermissionVerdict =
 	| { action: "allow" }
 	| { action: "block"; reason: string }
-	| { action: "confirm"; summary: string; target: string; toolName: "write" | "edit" | "bash" };
+	| { action: "confirm"; summary: string; target: string; toolName: "write" | "edit" | "bash" | "send_message" };
 
-export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
+export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
 export type ThinkingDisplayMode = "collapsed" | "expanded" | "hidden";
 
@@ -114,7 +114,6 @@ export interface GlobalSettings {
 export interface ProjectConfig {
 	name: string;
 	createdAt?: string | undefined;
-	permission: PermissionTier;
 	mainPrompt: string | null;
 	modules: string[] | null;
 	moduleOptions?: ModuleOptions | undefined;
@@ -146,8 +145,11 @@ export interface YoopPaths {
 	sessionIndexFile: string;
 	activeSessionsDir: string;
 	mailboxDir: string;
+	tmpDir: string;
 	hooksFile: string;
 	hookScriptsDir: string;
+	trustedProjectsFile: string;
+	seedStateFile: string;
 }
 
 export interface SessionIndexEntry {
@@ -273,7 +275,6 @@ export interface PromptState {
 export interface ModelRef {
 	provider: string;
 	id: string;
-	[key: string]: unknown;
 }
 
 export type SubagentStatus = "running" | "done" | "error" | "aborted";

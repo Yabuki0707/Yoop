@@ -101,11 +101,17 @@ test("fingerprint guard blocks UNREAD/STALE and appends/updates tags on read/wri
 	);
 	assert.ok(readOut?.content.some((p) => p.text?.includes("[文件指纹: #")));
 
-	const okEdit = await evaluateToolCallGuard({ toolName: "edit", input: { path: "scene.md", newText: "新" } }, ctx);
+	const okEdit = await evaluateToolCallGuard(
+		{ toolName: "edit", input: { path: "scene.md", edits: [{ oldText: "初始正文", newText: "新" }] } },
+		ctx,
+	);
 	assert.equal(okEdit, undefined);
 
 	fs.writeFileSync(file, "外部改过的内容", "utf8");
-	const stale = await evaluateToolCallGuard({ toolName: "edit", input: { path: "scene.md", newText: "旧" } }, ctx);
+	const stale = await evaluateToolCallGuard(
+		{ toolName: "edit", input: { path: "scene.md", edits: [{ oldText: "外部改过的内容", newText: "旧" }] } },
+		ctx,
+	);
 	assert.equal(stale?.block, true);
 	assert.equal(fpEvents[1]?.type, "STALE");
 

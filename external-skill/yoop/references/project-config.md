@@ -7,7 +7,6 @@
 ```json
 {
   "name": "书名",
-  "permission": "ask",
   "mainPrompt": "anti-fish-bagu",
   "modules": ["zh-punctuation", "hard-ban-words", "canon-strict"],
   "moduleOptions": {
@@ -22,7 +21,7 @@
 }
 ```
 
-- **`permission`**：`readonly`（只读，禁写与 bash）/ `ask`（默认，写改与 bash 前确认；非交互下自动拒写）/ `auto`（项目内直改与执行 bash）。
+- **权限档位**：只认 `~/.yoop/settings.json` 的 `defaultPermission` 与启动参数（`--mode` / `/mode`），项目 `config.json` 中的 `permission` 不会被读取。
 - **`onWriteAction`**：`none` / `warn`（写后提醒）/ `reject`（写后命中即打回重写）；`tierMode`：`auto` / `strict` / `repeat` / `frequent`。
 - **主预设（`mainPrompt`）**：
   - `anti-fish-bagu`（防鱼八股，挂标准基座）
@@ -44,7 +43,7 @@
 ## 2. `<项目>/.yoop/theme.md` 与 `hooks.json`
 
 - `theme.md`：放本作长期题材、基调、时代语域、人称与硬红线。
-- `hooks.json`：可选生命周期钩子（`pre_tool_use`、`post_tool_use`、`post_write`、`turn_end`、`session_start`、`session_end`），`readonly` 档不执行外部命令；`pre_tool_use` 非 0 退出码可拦截本次操作：
+- `hooks.json`：可选生命周期钩子（`pre_tool_use`、`post_tool_use`、`post_write`、`turn_end`、`session_start`、`session_end`），`readonly` 档不执行外部命令；`pre_tool_use` 非 0 退出码可拦截本次操作。项目级 hooks 默认不加载，需用户首次在终端显式信任后才启用：
 
 ```json
 {

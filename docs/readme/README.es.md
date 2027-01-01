@@ -24,7 +24,7 @@
 
 <br/>
 
-[![Versión](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=VERSI%C3%93N)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
+[![Versión](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=VERSI%C3%93N)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=VERIFICACI%C3%93N%20CI)](https://github.com/Yabuki0707/Yoop/actions)
 [![Licencia](https://img.shields.io/badge/LICENCIA-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](../../LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -39,7 +39,7 @@
 [![🧱 Prompt de 6 capas](https://img.shields.io/badge/%F0%9F%A7%B1_Prompt_de_6_capas-18181B?style=for-the-badge)](#1-prompt-modular-de-6-capas-con-recarga-en-caliente-prompt)
 [![🧠 Cadena de pensamiento nativa](https://img.shields.io/badge/%F0%9F%A7%A0_Pensamiento_nativo-18181B?style=for-the-badge)](#2-cadena-de-pensamiento-en-lengua-materna--think-clean-para-preservar-la-pureza-del-idioma)
 [![🪝 Hooks](https://img.shields.io/badge/%F0%9F%AA%9D_Hooks-18181B?style=for-the-badge)](#3-hooks-deterministas-de-ciclo-de-vida-hooks)
-[![📦 Release v1.0.4](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.0.4-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
+[![📦 Release v1.1.0](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.0-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
 
 <br/>
 
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### ¿No te apetece la terminal? Descarga el ZIP de la Release
 
-Ve a [**Releases v1.0.4**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4), descarga `yoop-v1.0.4.zip`, descomprímelo y haz doble clic en **`双击安装-Windows.cmd`** para completar la instalación.
+Ve a [**Releases v1.1.0**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0), descarga `yoop-v1.1.0.zip`, descomprímelo y haz doble clic en **`双击安装-Windows.cmd`** para completar la instalación.
 
 ### Desarrolladores / Instalación desde código fuente
 
@@ -186,7 +186,7 @@ Diseñadas con revelación progresiva, cero dependencias externas y activación 
 ## 📋 Lista detallada (haz clic para desplegar)
 
 <details>
-<summary><b>⌨️ Referencia rápida de comandos con barra (19 comandos clave)</b></summary>
+<summary><b>⌨️ Referencia rápida de comandos con barra (20 comandos clave)</b></summary>
 
 | Comando | Descripción |
 |---|---|

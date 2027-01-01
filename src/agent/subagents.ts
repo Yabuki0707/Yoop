@@ -1,10 +1,11 @@
 import { loadPi, type PiAgentSession, type PiCustomTool, type PiModelRuntime } from "./pi-bridge.js";
-import { composeSystemPrompt } from "../core/prompts.js";
+import { composeSystemPromptForState } from "../core/prompts.js";
 import { getActiveToolNamesForTier } from "../core/permissions.js";
 import { getYoopPaths } from "../core/paths.js";
 import type { CheckpointStore } from "../core/checkpoints.js";
 import type { FileFingerprintStore } from "../core/fingerprint.js";
 import { createTextStatsToolDefinition } from "./text-stats-tool.js";
+import { StreamPreview } from "./stream-preview.js";
 import { createYoopToolGuardExtension, type ConfirmWriteRequest } from "./tool-guard.js";
 import type {
 	LoadedProject,
@@ -22,20 +23,6 @@ export function getSpinnerFrame(tick: number): string {
 	return SPINNER_FRAMES[Math.abs(tick) % SPINNER_FRAMES.length] ?? "⠋";
 }
 
-function makePreview(text: string, maxLines = 2, maxLineLen = 72): string {
-	if (!text) return "";
-	const lines = text
-		.replace(/\r/g, "")
-		.split("\n")
-		.map((l) => l.trim())
-		.filter(Boolean);
-	if (lines.length === 0) return "";
-	return lines
-		.slice(-maxLines)
-		.map((l) => (l.length > maxLineLen ? `…${l.slice(-maxLineLen)}` : l))
-		.join(" / ");
-}
-
 export interface InternalSubagentRecord {
 	id: string;
 	role: string;
@@ -47,7 +34,7 @@ export interface InternalSubagentRecord {
 	startedAt: number;
 	endedAt: number | null;
 	currentTool: string;
-	preview: string;
+	preview: StreamPreview;
 	output: string;
 	error: string;
 	abortFn: (() => void) | null;
@@ -81,6 +68,7 @@ export interface RunSubagentOptions {
 export class SubagentManager {
 	private records: InternalSubagentRecord[] = [];
 	private counter = 0;
+	private readonly runningRuns = new Set<Promise<InternalSubagentRecord>>();
 	private readonly onChange: (records: SubagentRecordSnapshot[]) => void;
 	private timer: ReturnType<typeof setInterval> | null = null;
 	private lastEmit = 0;
@@ -125,7 +113,7 @@ export class SubagentManager {
 			startedAt: r.startedAt,
 			endedAt: r.endedAt,
 			currentTool: r.currentTool,
-			preview: r.preview,
+			preview: r.preview.render(),
 			chars: r.output.length,
 			output: r.output,
 			error: r.error,
@@ -153,6 +141,11 @@ export class SubagentManager {
 		this.emit(true);
 	}
 
+	async abortAllAndWait(): Promise<void> {
+		this.abortAll();
+		await Promise.allSettled([...this.runningRuns]);
+	}
+
 	createRecord(input: CreateRecordInput): InternalSubagentRecord {
 		const id = `sub-${++this.counter}`;
 		const record: InternalSubagentRecord = {
@@ -166,7 +159,7 @@ export class SubagentManager {
 			startedAt: Date.now(),
 			endedAt: null,
 			currentTool: "启动中…",
-			preview: "",
+			preview: new StreamPreview(),
 			output: "",
 			error: "",
 			abortFn: null,
@@ -182,6 +175,16 @@ export class SubagentManager {
 	}
 
 	async runSubagent(opts: RunSubagentOptions): Promise<InternalSubagentRecord> {
+		const run = this.runSubagentCore(opts);
+		this.runningRuns.add(run);
+		try {
+			return await run;
+		} finally {
+			this.runningRuns.delete(run);
+		}
+	}
+
+	private async runSubagentCore(opts: RunSubagentOptions): Promise<InternalSubagentRecord> {
 		const pi = await loadPi();
 		const paths = getYoopPaths();
 		const ps = opts.getPromptState();
@@ -201,16 +204,10 @@ export class SubagentManager {
 		});
 
 		const buildPrompt = (): string => {
-			const base = composeSystemPrompt({
+			const base = composeSystemPromptForState(ps, {
 				mainPromptId: effectiveMainPrompt,
-				moduleIds: ps.moduleIds,
-				moduleOptions: ps.moduleOptions,
-				defaultCotLanguage: ps.defaultCotLanguage,
-				themeText: ps.themeText,
 				projectRoot: opts.project.root,
-				identityArmorBreak: ps.identityArmorBreak,
 				isSubagent: true,
-				disabledSkills: ps.disabledSkills,
 			});
 			const modeLine = effectiveReadOnly
 				? "你当前为只读模式，不得尝试写入或修改文件。"
@@ -286,8 +283,9 @@ export class SubagentManager {
 
 			session.subscribe((event) => {
 				if (event.type === "message_update" && event.assistantMessageEvent?.type === "text_delta") {
-					record.output += event.assistantMessageEvent.delta ?? "";
-					record.preview = makePreview(record.output);
+					const delta = event.assistantMessageEvent.delta ?? "";
+					record.output += delta;
+					record.preview.push(delta);
 					this.emit(false);
 				} else if (event.type === "tool_execution_start") {
 					const target = event.args?.path ?? event.args?.command ?? "";
@@ -311,7 +309,7 @@ export class SubagentManager {
 				record.currentTool = "";
 				if (!record.output) {
 					record.output = session.getLastAssistantText() || "";
-					record.preview = makePreview(record.output);
+					record.preview.fromText(record.output);
 				}
 				this.emit(true);
 			}

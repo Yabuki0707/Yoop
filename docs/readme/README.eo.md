@@ -24,7 +24,7 @@
 
 <br/>
 
-[![Eldono](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=ELDONO)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
+[![Eldono](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=ELDONO)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CI%20KONFIRMO)](https://github.com/Yabuki0707/Yoop/actions)
 [![Permesilo](https://img.shields.io/badge/PERMESILO-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](../../LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -39,7 +39,7 @@
 [![🧱 6-tavolaj instigoj](https://img.shields.io/badge/%F0%9F%A7%B1_6--tavolaj_instigoj-18181B?style=for-the-badge)](#1-ses-tavolaj-lego-stilaj-varme-re%C5%9Dargeblaj-instigoj-prompt)
 [![🧠 Gepatralingva penso](https://img.shields.io/badge/%F0%9F%A7%A0_Gepatralingva_penso-18181B?style=for-the-badge)](#2-gepatralingva-pens%C4%89eno--think-clean-por-gardi-la-purecon-de-la-gepatra-lingvo)
 [![🪝 Kroĉiloj](https://img.shields.io/badge/%F0%9F%AA%9D_Kro%C4%89iloj-18181B?style=for-the-badge)](#3-determinismaj-vivciklaj-kro%C4%89iloj-hooks)
-[![📦 Release v1.0.4](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.0.4-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4)
+[![📦 Release v1.1.0](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.0-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
 
 <br/>
 
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### Ĉu ne komfortas kun komandlinio? Elŝutu la Release-arkivon
 
-Iru al [**Releases v1.0.4**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.0.4), elŝutu `yoop-v1.0.4.zip`, malpaku ĝin kaj duoble alklaku **`双击安装-Windows.cmd`** por fini la instaladon.
+Iru al [**Releases v1.1.0**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0), elŝutu `yoop-v1.1.0.zip`, malpaku ĝin kaj duoble alklaku **`双击安装-Windows.cmd`** por fini la instaladon.
 
 ### Programistoj / instalado el fontkodo
 
@@ -186,7 +186,7 @@ Konstruitaj laŭ iom-post-ioma malkaŝo, sen eksteraj dependecoj, funkciantaj nu
 ## 📋 Detalaj Listoj (alklaku por malfaldi)
 
 <details>
-<summary><b>⌨️ Rapida gvidilo de ĉiuj oblikvaj komandoj (19 kernaj komandoj)</b></summary>
+<summary><b>⌨️ Rapida gvidilo de ĉiuj oblikvaj komandoj (20 kernaj komandoj)</b></summary>
 
 | Komando | Priskribo |
 |---|---|

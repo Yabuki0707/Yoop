@@ -2,3 +2,16 @@ node_modules/
 dist/
 release-assets/
 *.tmp
+.env
+.env.*
+.yoop/
+auth.json
+models.json
+*.log
+*.tsbuildinfo
+coverage/
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/

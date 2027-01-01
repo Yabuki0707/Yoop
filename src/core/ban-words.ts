@@ -153,16 +153,12 @@ export function resolveEffectiveBanWordsFromModules(
 	};
 }
 
-export function scanTextForBanWordHitsFromModules(
+export function scanTextForBanWordHitsWithEffective(
 	text: string | null | undefined,
-	modules: readonly PromptModule[],
-	moduleIds: readonly string[] = [],
-	moduleOptions: ModuleOptions = {},
+	eff: EffectiveBanWords,
 ): BanWordHit[] {
 	const body = String(text ?? "");
-	if (!body) return [];
-	const eff = resolveEffectiveBanWordsFromModules(modules, moduleIds, moduleOptions);
-	if (!eff.isEnabled || eff.words.length === 0) return [];
+	if (!body || !eff.isEnabled || eff.words.length === 0) return [];
 
 	const hits: BanWordHit[] = [];
 	for (const w of eff.words) {
@@ -181,6 +177,18 @@ export function scanTextForBanWordHitsFromModules(
 		}
 	}
 	return hits;
+}
+
+export function scanTextForBanWordHitsFromModules(
+	text: string | null | undefined,
+	modules: readonly PromptModule[],
+	moduleIds: readonly string[] = [],
+	moduleOptions: ModuleOptions = {},
+): BanWordHit[] {
+	const body = String(text ?? "");
+	if (!body) return [];
+	const eff = resolveEffectiveBanWordsFromModules(modules, moduleIds, moduleOptions);
+	return scanTextForBanWordHitsWithEffective(body, eff);
 }
 
 export function scanTextForBanWordsFromModules(

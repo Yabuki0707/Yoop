@@ -6,6 +6,7 @@ import { extractTranscriptMessages } from "../agent/session-history.js";
 import { createYoopSession, type YoopSessionHandle } from "../agent/session.js";
 import type { SubagentManager } from "../agent/subagents.js";
 import { buildCompactInstructions, formatCompactionFailure } from "../core/compaction.js";
+import type { TranslateFn } from "../core/i18n.js";
 import { resolveFallbackModel, resolveSubagentModel } from "../core/model-slots.js";
 import type { GlobalSettings, LanguageCode, LoadedProject, ModelRef, PermissionState, PromptState } from "../core/types.js";
 import { createYoopAskUiHandler } from "./ask/runner.js";
@@ -20,10 +21,10 @@ export type NoticeFn = (msg: string, level?: "info" | "ok" | "warn" | "err") => 
 
 export interface RetryActionParams {
 	session: PiAgentSession;
-	lastUserPrompt: string | null;
 	useFallback: boolean;
 	availableModels: readonly ModelRef[];
 	globalSettings: GlobalSettings;
+	t: TranslateFn;
 	setStatusText: (text: string) => void;
 	appendNotice: NoticeFn;
 	runBusy: (task: () => Promise<void>) => Promise<void>;
@@ -34,20 +35,20 @@ export async function executeRetryAction(params: RetryActionParams): Promise<voi
 	if (params.useFallback) {
 		fallbackModel = resolveFallbackModel(params.availableModels, params.globalSettings);
 		if (!fallbackModel) {
-			params.appendNotice("未设置备用模型，请先在 /model 中配置备用模型", "warn");
+			params.appendNotice(params.t("noFallbackModel"), "warn");
 			return;
 		}
-		params.setStatusText(`备用接力(${fallbackModel.id})…`);
+		params.setStatusText(params.t("fallbackRelayStatus", { model: fallbackModel.id }));
 	} else {
-		params.setStatusText("重试中…");
+		params.setStatusText(params.t("retryingStatus"));
 	}
 
 	await params.runBusy(async () => {
-		const res = await retryLastTurn(params.session, params.lastUserPrompt, { fallbackModel });
+		const res = await retryLastTurn(params.session, { fallbackModel });
 		if (!res.ok) {
-			params.appendNotice(res.reason ?? "无可重试的请求", "warn");
+			params.appendNotice(res.reason ?? params.t("noRetryableRequest"), "warn");
 		} else if (res.usedFallback && fallbackModel) {
-			params.appendNotice(`已由备用模型 ${fallbackModel.id} 接力完成，并切回主模型`, "ok");
+			params.appendNotice(params.t("fallbackCompletedNotice", { model: fallbackModel.id }), "ok");
 		}
 	});
 }
@@ -55,6 +56,7 @@ export async function executeRetryAction(params: RetryActionParams): Promise<voi
 export interface CompactActionParams {
 	session: PiAgentSession;
 	extra: string;
+	t: TranslateFn;
 	setStatusText: (text: string) => void;
 	appendNotice: NoticeFn;
 	runBusy: (task: () => Promise<void>) => Promise<void>;
@@ -63,15 +65,15 @@ export interface CompactActionParams {
 export async function executeCompactAction(params: CompactActionParams): Promise<void> {
 	const compact = params.session.compact;
 	if (!compact) {
-		params.appendNotice("当前会话不支持上下文压缩", "warn");
+		params.appendNotice(params.t("compactUnsupported"), "warn");
 		return;
 	}
-	params.setStatusText("压缩上下文中…");
+	params.setStatusText(params.t("compactingStatus"));
 	await params.runBusy(async () => {
 		try {
 			const res = await compact.call(params.session, buildCompactInstructions(params.extra));
 			const preview = res.summary.replace(/\s+/g, " ").trim().slice(0, 90);
-			params.appendNotice(`上下文已压缩（压缩前 ${res.tokensBefore} tokens）：${preview}…`, "ok");
+			params.appendNotice(params.t("compactedNotice", { tokens: res.tokensBefore, preview }), "ok");
 		} catch (err) {
 			const formatted = formatCompactionFailure(err instanceof Error ? err.message : String(err));
 			params.appendNotice(formatted.message, formatted.level);
@@ -102,17 +104,18 @@ export function showAndCopyAgentPrompt(
 	tui: PiTuiAltScreen,
 	transcript: PiContainer,
 	content: string,
+	t: TranslateFn,
 	appendNotice: NoticeFn,
 ): void {
 	const copied = copyTextToClipboard(content);
-	const statusTag = copied ? c.ok("已复制") : c.warn("未自动复制");
-	const headerLabel = `外部 Agent 提示词 · ${statusTag} ${c.subtle("（可直接拖选复制）")}`;
+	const statusTag = copied ? c.ok(t("copied")) : c.warn(t("notCopied"));
+	const headerLabel = `${t("agentPromptTitle")} · ${statusTag} ${c.subtle(t("agentPromptCopyHint"))}`;
 
 	const headerBar = {
 		invalidate() {},
 		render(width: number): string[] {
 			const w = Math.max(24, width);
-			const prefixPlain = `┌─ 外部 Agent 提示词 · ${copied ? "已复制" : "未自动复制"} （可直接拖选复制） `;
+			const prefixPlain = `┌─ ${t("agentPromptTitle")} · ${copied ? t("copied") : t("notCopied")} ${t("agentPromptCopyHint")} `;
 			const dashCount = Math.max(1, w - tuiLib.visibleWidth(prefixPlain));
 			return [agentPromptBg(`${c.accentBold("┌─ ")}${c.accentBold(headerLabel)} ${c.accent("─".repeat(dashCount))}`)];
 		},
@@ -133,9 +136,27 @@ export function showAndCopyAgentPrompt(
 	transcript.addChild(bodyBox);
 	transcript.addChild(footerBar);
 	if (!copied) {
-		appendNotice("未能自动写入剪贴板，请在上方青色区块内直接选中复制", "warn");
+		appendNotice(t("clipboardFailedNotice"), "warn");
 	}
 	tui.requestRender();
+}
+
+export interface StopActiveSessionWorkParams {
+	activeTaskAbort: AbortController | null;
+	session: PiAgentSession | null;
+	subagentManager: SubagentManager;
+	activeTask: Promise<void> | null;
+}
+
+export async function stopActiveSessionWork(params: StopActiveSessionWorkParams): Promise<void> {
+	params.activeTaskAbort?.abort();
+	params.subagentManager.abortAll();
+	if (params.session) {
+		params.session.abortRetry?.();
+		await params.session.abort();
+	}
+	if (params.activeTask) await params.activeTask;
+	await params.subagentManager.abortAllAndWait();
 }
 
 export interface OpenConfiguredSessionParams {
@@ -150,7 +171,7 @@ export interface OpenConfiguredSessionParams {
 	tuiLib: PiTuiModule | null;
 	tui: PiTuiAltScreen | null;
 	getLang: () => LanguageCode;
-	t: (key: string) => string;
+	t: TranslateFn;
 	getPromptState: () => PromptState;
 	getPermissionState: () => PermissionState;
 	getCurrentMainModel: () => ModelRef | undefined;
@@ -190,19 +211,30 @@ export async function openConfiguredYoopSession(params: OpenConfiguredSessionPar
 		sessionFile: params.sessionFile,
 		getPromptState: params.getPromptState,
 		getPermissionState: params.getPermissionState,
-		onConfirmWrite: async ({ toolName, summary, diffPreview }) => {
-			const title = toolName.toLowerCase() === "bash" ? "允许执行" : params.t("allowEdit");
-			return await params.overlays.confirmDialog(title, summary, diffPreview);
-		},
-		subagentManager: params.subagentManager,
-		askUiHandler,
-		onFingerprintEvent: ({ type, path: filePath }) => {
-			const label = type === "STALE" ? params.t("staleWarn") : params.t("unreadWarn");
-			params.appendNotice(`[${label}] ${path.basename(filePath)} — ${params.t("rereadHint")}`, "warn");
-		},
-		onBanWordsWarning: ({ path: filePath, hits }) => {
-			params.appendNotice(`[${params.t("banWordWarnNotice")}] ${path.basename(filePath)}: ${hits.join("、")}`, "warn");
-		},
+			onConfirmWrite: async ({ toolName, summary, diffPreview }) => {
+				const low = toolName.toLowerCase();
+				const title = low === "bash" ? params.t("allowExec") : low === "send_message" ? params.t("allowSend") : params.t("allowEdit");
+				return await params.overlays.confirmDialog(title, summary, diffPreview);
+			},
+			subagentManager: params.subagentManager,
+			askUiHandler,
+			onFingerprintEvent: ({ type, path: filePath }) => {
+				const label = type === "STALE" ? params.t("staleWarn") : params.t("unreadWarn");
+				params.appendNotice(
+					params.t("fingerprintNotice", { label, file: path.basename(filePath), hint: params.t("rereadHint") }),
+					"warn",
+				);
+			},
+			onBanWordsWarning: ({ path: filePath, hits }) => {
+				params.appendNotice(
+					params.t("banWordNoticeLine", {
+						label: params.t("banWordWarnNotice"),
+						file: path.basename(filePath),
+						hits: hits.join(params.t("listSep")),
+					}),
+					"warn",
+				);
+			},
 		modelRuntime: params.modelRuntime,
 		model: params.model,
 		resolveSubagentModel: (requestedModel) =>

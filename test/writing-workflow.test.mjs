@@ -99,15 +99,31 @@ test("retryLastTurn with fallbackModel temporarily switches and always restores 
 	const fallbackModel = MODELS[2];
 	const setCalls = [];
 
-	// Success case
+	const failedEntries = [
+		{ id: "u1", type: "message", message: { role: "user", content: [{ type: "text", text: "继续写" }] } },
+		{ id: "a1", type: "message", message: { role: "assistant", stopReason: "error", content: [] } },
+	];
+	let projection = failedEntries.map((e) => e.message);
+	const state = { messages: projection.slice() };
 	const sessionOk = {
 		model: mainModel,
+		sessionManager: {
+			getBranch: () => failedEntries,
+			appendContextEdit() {
+				projection = projection.slice(0, -1);
+				return "edit-1";
+			},
+			buildSessionProjection: () => ({ entries: [], messages: projection.slice() }),
+		},
 		agent: {
-			state: { messages: [{ role: "user" }, { role: "assistant", stopReason: "error" }] },
-			replaceMessages() {},
+			state,
 			async continue() {
 				assert.equal(this.currentModel, fallbackModel);
+				assert.equal(state.messages.length, 1);
 			},
+		},
+		get messages() {
+			return state.messages;
 		},
 		async setModel(m) {
 			setCalls.push(m.id);
@@ -116,16 +132,18 @@ test("retryLastTurn with fallbackModel temporarily switches and always restores 
 		},
 		async prompt() {},
 	};
-	const res = await retryLastTurn(sessionOk, "继续写", { fallbackModel });
+	const res = await retryLastTurn(sessionOk, { fallbackModel });
 	assert.equal(res.ok, true);
 	assert.deepEqual(setCalls, [fallbackModel.id, mainModel.id]);
 	assert.equal(sessionOk.model, mainModel);
 
 	// Failure case must STILL restore main model
 	const setCallsErr = [];
+	const errMessages = [{ role: "user", content: [{ type: "text", text: "继续写" }] }];
 	const sessionErr = {
 		model: mainModel,
-		agent: { state: { messages: [] } },
+		agent: { state: { messages: errMessages } },
+		messages: errMessages,
 		async setModel(m) {
 			setCallsErr.push(m.id);
 			this.model = m;
@@ -134,7 +152,7 @@ test("retryLastTurn with fallbackModel temporarily switches and always restores 
 			throw new Error("boom");
 		},
 	};
-	await assert.rejects(() => retryLastTurn(sessionErr, "继续写", { fallbackModel }), /boom/);
+	await assert.rejects(() => retryLastTurn(sessionErr, { fallbackModel }), /boom/);
 	assert.deepEqual(setCallsErr, [fallbackModel.id, mainModel.id]);
 	assert.equal(sessionErr.model, mainModel);
 });

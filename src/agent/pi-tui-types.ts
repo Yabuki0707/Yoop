@@ -36,7 +36,7 @@ export interface PiEditor extends PiComponent {
 export interface PiSelectItem<T = string> {
 	value: T;
 	label: string;
-	description?: string | undefined;
+	description?: string;
 }
 
 export interface PiSelectList extends PiComponent {
@@ -78,6 +78,19 @@ export interface PiMarkdownTheme {
 	underline: (t: string) => string;
 }
 
+export type PiOverlayAnchor =
+	| "center"
+	| "top-left"
+	| "top-right"
+	| "bottom-left"
+	| "bottom-right"
+	| "top-center"
+	| "bottom-center"
+	| "left-center"
+	| "right-center";
+
+export type PiSizeValue = number | `${number}%`;
+
 export interface PiOverlayHandle {
 	hide(): void;
 }
@@ -100,11 +113,11 @@ export interface PiTuiAltScreen {
 	showOverlay(
 		component: PiComponent,
 		options: {
-			anchor: string;
-			width?: string | number | undefined;
-			minWidth?: number | undefined;
-			maxHeight?: string | number | undefined;
-			margin?: number | undefined;
+			anchor: PiOverlayAnchor;
+			width?: PiSizeValue;
+			minWidth?: number;
+			maxHeight?: PiSizeValue;
+			margin?: number;
 		},
 	): PiOverlayHandle;
 }
@@ -165,10 +178,10 @@ export interface PiTuiModule {
 	ScrollView: new (
 		child: PiComponent,
 		options: {
-			follow: string;
+			follow: "none" | "end";
 			primary: boolean;
-			overscroll: string;
-			scrollbar: string;
+			overscroll: "chain" | "contain";
+			scrollbar: "hidden" | "auto" | "always";
 			scrollbarTrackStyle: (t: string) => string;
 			scrollbarThumbStyle: (t: string) => string;
 		},
@@ -176,10 +189,11 @@ export interface PiTuiModule {
 	VStack: new (
 		children: Array<{
 			component: PiComponent;
-			basis?: number | string | undefined;
-			grow?: number | undefined;
-			shrink?: number | undefined;
-			minSize?: number | undefined;
+			basis?: number | "auto";
+			grow?: number;
+			shrink?: number;
+			minSize?: number;
+			maxSize?: number;
 		}>,
 	) => PiComponent;
 	MouseRegion: new (

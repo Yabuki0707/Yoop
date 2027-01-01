@@ -8,7 +8,6 @@ export interface ThinkingContentBlock {
 	thinking?: string | undefined;
 	thinkingSignature?: string | undefined;
 	redacted?: boolean | undefined;
-	[key: string]: unknown;
 }
 
 export interface SessionBranchMessageLike {

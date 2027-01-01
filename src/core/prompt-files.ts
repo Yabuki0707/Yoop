@@ -11,6 +11,34 @@ interface CacheEntry {
 
 const jsonFileCache = new Map<string, CacheEntry>();
 
+interface TextCacheEntry {
+	mtimeMs: number;
+	size: number;
+	text: string;
+}
+
+const textFileCache = new Map<string, TextCacheEntry>();
+
+export function readTextHot(filePath: string): string {
+	try {
+		const stat = fs.statSync(filePath);
+		const cached = textFileCache.get(filePath);
+		if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+			return cached.text;
+		}
+		const text = fs.readFileSync(filePath, "utf8");
+		textFileCache.set(filePath, { mtimeMs: stat.mtimeMs, size: stat.size, text });
+		return text;
+	} catch {
+		textFileCache.delete(filePath);
+		return "";
+	}
+}
+
+export function clearTextCache(filePath: string): void {
+	textFileCache.delete(filePath);
+}
+
 export function readJsonHot(filePath: string): Record<string, unknown> | null {
 	try {
 		const stat = fs.statSync(filePath);
@@ -68,18 +96,6 @@ export function loadJsonDirHot(dir: string): RawJsonRecord[] {
 		return oa - ob || a.id.localeCompare(b.id);
 	});
 	return results;
-}
-
-export function seedJsonDir(srcDir: string, dstDir: string): void {
-	ensureDir(dstDir);
-	if (!fs.existsSync(srcDir)) return;
-	for (const f of fs.readdirSync(srcDir)) {
-		if (!f.endsWith(".json")) continue;
-		const dst = path.join(dstDir, f);
-		if (!fs.existsSync(dst)) {
-			fs.copyFileSync(path.join(srcDir, f), dst);
-		}
-	}
 }
 
 export function saveRawPromptJsonFile(filePath: string, fallbackId: string, rawJsonText: string): void {

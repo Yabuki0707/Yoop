@@ -1,8 +1,9 @@
 import { getProjectHooksFile, listAllHooks, loadHooks } from "../../core/hooks.js";
 import { getLanguageMeta } from "../../core/i18n.js";
-import { getSharedAgentsSkillsDir, getYoopPaths, saveGlobalSettings } from "../../core/paths.js";
+import { getSharedAgentsSkillsDir, getYoopPaths, updateGlobalSettings } from "../../core/paths.js";
 import { PERMISSION_TIERS } from "../../core/permissions.js";
 import { getProjectThemeFile } from "../../core/project.js";
+import { isProjectHooksTrusted } from "../../core/project-trust.js";
 import type { PermissionTier, ThinkingDisplayMode } from "../../core/types.js";
 import { runHooksMenu } from "./hooks-menu.js";
 import { runProviderMenu } from "./provider-menu.js";
@@ -17,35 +18,47 @@ export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 		const allHooks = listAllHooks(ctx.getProject()?.root);
 		const enabledHooks = allHooks.filter((h) => h.rule.enabled !== false).length;
 		const picked = await ctx.overlays.selectMenu(ctx.t("settings"), [
-			{ value: "providers", label: "模型厂商与 API 预设 (18 家)" },
+			{ value: "providers", label: ctx.t("providerMenuTitle") },
 			{
 				value: "hooks",
-				label: `Hooks 生命周期钩子（${enabledHooks}/${allHooks.length}）`,
+				label: ctx.t("hooksSettingLabel", { enabled: enabledHooks, total: allHooks.length }),
 				description: "/hooks",
 			},
-			{ value: "ui_lang", label: `${ctx.t("uiLanguage")}：${curLang.nativeName}` },
+			{ value: "ui_lang", label: ctx.t("settingValueNotice", { label: ctx.t("uiLanguage"), value: curLang.nativeName }) },
 			{
 				value: "default_perm",
-				label: `${ctx.t("defaultPerm")}：${ctx.permLabel(ctx.globalSettings.defaultPermission)}`,
+				label: ctx.t("settingValueNotice", {
+					label: ctx.t("defaultPerm"),
+					value: ctx.permLabel(ctx.globalSettings.defaultPermission),
+				}),
 			},
 			{
 				value: "thinking_display",
-				label: `${ctx.t("thinkingDisplay")}：${ctx.t(`thinkingDisplay_${curThinkDisplay}`)}`,
+				label: ctx.t("settingValueNotice", {
+					label: ctx.t("thinkingDisplay"),
+					value: ctx.t(`thinkingDisplay_${curThinkDisplay}`),
+				}),
 				description: "Ctrl+T",
 			},
 			{
 				value: "auto_clean_thinking",
-				label: `${ctx.t("autoCleanThinking")}：${ctx.globalSettings.autoCleanThinking ? ctx.t("on") : ctx.t("off")}`,
+				label: ctx.t("settingValueNotice", {
+					label: ctx.t("autoCleanThinking"),
+					value: ctx.globalSettings.autoCleanThinking ? ctx.t("on") : ctx.t("off"),
+				}),
 				description: "/think-clean",
 			},
 			{
 				value: "identity_armor_break",
-				label: `${ctx.t("identityArmorBreak")}：${ctx.globalSettings.identityArmorBreak ? ctx.t("on") : ctx.t("off")}`,
+				label: ctx.t("settingValueNotice", {
+					label: ctx.t("identityArmorBreak"),
+					value: ctx.globalSettings.identityArmorBreak ? ctx.t("on") : ctx.t("off"),
+				}),
 				description: "identity.json · armorBreakContent",
 			},
 			{
 				value: "editor",
-				label: `${ctx.t("externalEditor")}：${ctx.globalSettings.externalEditor}`,
+				label: ctx.t("settingValueNotice", { label: ctx.t("externalEditor"), value: ctx.globalSettings.externalEditor }),
 			},
 			{ value: "info", label: ctx.t("paths") },
 		]);
@@ -59,23 +72,24 @@ export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 			const nextLang = await ctx.overlays.pickLanguage(ctx.t("uiLanguage"), ctx.getLang());
 			if (nextLang) {
 				ctx.globalSettings.uiLanguage = nextLang;
-				saveGlobalSettings(ctx.globalSettings);
+				updateGlobalSettings({ uiLanguage: nextLang });
 				ctx.refreshAutocomplete();
 				ctx.renderHeader();
 				ctx.updateStatusBar();
 			}
-		} else if (picked === "default_perm") {
-			const next = await ctx.overlays.selectMenu(
-				ctx.t("defaultPerm"),
-				PERMISSION_TIERS.map((tItem) => ({
-					value: tItem.id,
-					label: ctx.permLabel(tItem.id),
-					description: tItem.description,
-				})),
-			);
+			} else if (picked === "default_perm") {
+				const next = await ctx.overlays.selectMenu(
+					ctx.t("defaultPerm"),
+					PERMISSION_TIERS.map((tItem) => ({
+						value: tItem.id,
+						label: ctx.permLabel(tItem.id),
+						description: ctx.t(`permDesc_${tItem.id}`),
+					})),
+				);
 			if (next) {
-				ctx.globalSettings.defaultPermission = next as PermissionTier;
-				saveGlobalSettings(ctx.globalSettings);
+				const tier = next as PermissionTier;
+				ctx.globalSettings.defaultPermission = tier;
+				updateGlobalSettings({ defaultPermission: tier });
 			}
 		} else if (picked === "thinking_display") {
 			const next = await ctx.overlays.selectMenu(
@@ -89,21 +103,27 @@ export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 			if (next) {
 				const mode = next as ThinkingDisplayMode;
 				ctx.globalSettings.thinkingDisplay = mode;
-				saveGlobalSettings(ctx.globalSettings);
+				updateGlobalSettings({ thinkingDisplay: mode });
 				ctx.applyThinkingDisplay?.(mode);
 			}
 		} else if (picked === "auto_clean_thinking") {
 			ctx.globalSettings.autoCleanThinking = !ctx.globalSettings.autoCleanThinking;
-			saveGlobalSettings(ctx.globalSettings);
+			updateGlobalSettings({ autoCleanThinking: ctx.globalSettings.autoCleanThinking });
 			ctx.appendNotice(
-				`${ctx.t("autoCleanThinking")}：${ctx.globalSettings.autoCleanThinking ? ctx.t("on") : ctx.t("off")}`,
+				ctx.t("settingValueNotice", {
+					label: ctx.t("autoCleanThinking"),
+					value: ctx.globalSettings.autoCleanThinking ? ctx.t("on") : ctx.t("off"),
+				}),
 				"ok",
 			);
 		} else if (picked === "identity_armor_break") {
 			ctx.globalSettings.identityArmorBreak = !ctx.globalSettings.identityArmorBreak;
-			saveGlobalSettings(ctx.globalSettings);
+			updateGlobalSettings({ identityArmorBreak: ctx.globalSettings.identityArmorBreak });
 			ctx.appendNotice(
-				`${ctx.t("identityArmorBreak")}：${ctx.globalSettings.identityArmorBreak ? ctx.t("on") : ctx.t("off")}`,
+				ctx.t("settingValueNotice", {
+					label: ctx.t("identityArmorBreak"),
+					value: ctx.globalSettings.identityArmorBreak ? ctx.t("on") : ctx.t("off"),
+				}),
 				"ok",
 			);
 		} else if (picked === "editor") {
@@ -112,7 +132,7 @@ export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 			});
 			if (next) {
 				ctx.globalSettings.externalEditor = next;
-				saveGlobalSettings(ctx.globalSettings);
+				updateGlobalSettings({ externalEditor: next });
 			}
 		} else if (picked === "info") {
 			const paths = getYoopPaths();
@@ -126,11 +146,14 @@ export async function runSettingMenu(ctx: MenuContext): Promise<void> {
 					`- ${paths.mainPromptsDir}`,
 					`- ${paths.modulesDir}`,
 					`- ${paths.skillsDir}`,
-					`- ${getSharedAgentsSkillsDir()} (只读共享)`,
+					`- ${getSharedAgentsSkillsDir()} (${ctx.t("sharedReadonly")})`,
 					`- ${paths.tasteFile}`,
-					`- ${paths.hooksFile} (全局 Hooks)`,
-					`- ${paths.hookScriptsDir} (预置 Hook 脚本目录)`,
-					`- ${project ? getProjectHooksFile(project.root) : "-"} (项目 Hooks · 当前已加载 ${hooks.length} 条)`,
+					`- ${paths.hooksFile} (${ctx.t("globalHooksLabel")})`,
+					`- ${paths.hookScriptsDir} (${ctx.t("hookScriptsDirLabel")})`,
+					`- ${project ? getProjectHooksFile(project.root) : "-"} (${ctx.t("projectHooksPathLabel", {
+						count: hooks.length,
+						trust: project && !isProjectHooksTrusted(project.root) ? ctx.t("projectHooksUntrustedTag") : "",
+					})})`,
 					`- ${project?.root ?? "-"}`,
 					`- ${project ? getProjectThemeFile(project.root) : "-"}`,
 					`- ${agentHandle?.sessionDir ?? "-"}`,
