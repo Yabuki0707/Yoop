@@ -135,7 +135,18 @@ if (pkg) {
 		for (const required of ["CHANGELOG.md", "AGENTS.md", "LICENSE", "README.md", "install.sh", "install.ps1"]) {
 			if (!pkg.files.includes(required)) issues.push(`package.json: files[] 缺少 ${required}`);
 		}
+		// 构建产物目录由 tsconfig 的 outDir 生成，检出时可能尚未构建
+		let buildOutDir = "";
+		const tsconfigFile = path.join(ROOT, "tsconfig.json");
+		if (fs.existsSync(tsconfigFile)) {
+			try {
+				buildOutDir = JSON.parse(fs.readFileSync(tsconfigFile, "utf8")).compilerOptions?.outDir ?? "";
+			} catch (err) {
+				issues.push(`tsconfig.json: 无效 JSON（${err.message}）`);
+			}
+		}
 		for (const item of pkg.files) {
+			if (buildOutDir && path.normalize(item) === path.normalize(buildOutDir)) continue;
 			if (!fs.existsSync(path.join(ROOT, item))) issues.push(`package.json: files[] 条目不存在：${item}`);
 		}
 	}

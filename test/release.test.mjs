@@ -119,6 +119,29 @@ test("check-release accepts the repository state", () => {
 	assert.match(res.stdout, /Release check passed/);
 });
 
+test("check-release accepts a fresh checkout before build output exists", () => {
+	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "yoop-test-release-clean-"));
+	const skip = new Set([".git", "node_modules", "dist", "release-assets"]);
+	try {
+		fs.cpSync(ROOT, tmp, {
+			recursive: true,
+			filter: (src) => {
+				const rel = path.relative(ROOT, src);
+				const top = rel.split(path.sep)[0] ?? "";
+				return !skip.has(top);
+			},
+		});
+		assert.equal(fs.existsSync(path.join(tmp, "dist")), false, "fixture must not contain dist");
+		const res = spawnSync(process.execPath, [path.join(ROOT, "scripts", "check-release.mjs"), "--root", tmp], {
+			encoding: "utf8",
+		});
+		assert.equal(res.status, 0, res.stderr || res.stdout);
+		assert.match(res.stdout, /Release check passed/);
+	} finally {
+		fs.rmSync(tmp, { recursive: true, force: true });
+	}
+});
+
 test("check-release rejects stale version references across install scripts, READMEs, lock and changelog", () => {
 	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "yoop-test-release-"));
 	try {
