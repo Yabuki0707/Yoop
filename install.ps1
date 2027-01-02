@@ -5,7 +5,7 @@
     irm https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.ps1 | iex
 #>
 param(
-    [string]$Version = "v1.1.0",
+    [string]$Version = "v1.1.1",
     [string]$Repo = "Yabuki0707/Yoop",
     [string]$LocalDir = "",
     [string]$Lang = ""

@@ -13,12 +13,12 @@ const STREAMING_TAIL_LINES = 10;
 const STREAMING_TAIL_SOURCE_LINES = STREAMING_TAIL_LINES * 2;
 const STREAMING_TAIL_MIN_CHARS = 2048;
 
-function trimmedLength(text: string): number {
+function findTrimBounds(text: string): { start: number; end: number } {
 	let start = 0;
 	let end = text.length;
 	while (start < end && /\s/.test(text[start]!)) start++;
 	while (end > start && /\s/.test(text[end - 1]!)) end--;
-	return end - start;
+	return { start, end };
 }
 
 function tailSourceLines(text: string, maxLines: number, maxChars: number): string {
@@ -38,11 +38,35 @@ function tailSourceLines(text: string, maxLines: number, maxChars: number): stri
 	}
 	if (end - start > maxChars) {
 		start = end - maxChars;
+		if (start < end) {
+			const code = text.charCodeAt(start);
+			if (code >= 0xdc00 && code <= 0xdfff) start++;
+		}
 	}
 	if (start === 0) {
 		while (start < end && /\s/.test(text[start]!)) start++;
 	}
 	return text.slice(start, end);
+}
+
+function findNextLineBreak(text: string, from: number, limit: number): { index: number; len: number } | null {
+	for (let i = from; i < limit; i++) {
+		const code = text.charCodeAt(i);
+		if (code === 10) return { index: i, len: 1 };
+		if (code === 13) {
+			return { index: i, len: i + 1 < limit && text.charCodeAt(i + 1) === 10 ? 2 : 1 };
+		}
+	}
+	return null;
+}
+
+interface ThinkingWrapCache {
+	width: number;
+	baseStart: number;
+	committedEnd: number;
+	lastEnd: number;
+	committedStyledLines: string[];
+	tailStyledLines: string[];
 }
 
 interface ThinkingBlockState {
@@ -52,6 +76,7 @@ interface ThinkingBlockState {
 	streaming: boolean;
 	cleanedLabel: "cleaned" | "stripped" | null;
 	expandedOverride: boolean | null;
+	wrapCache: ThinkingWrapCache | null;
 	spacer: PiComponent | null;
 	component: PiComponent;
 }
@@ -68,17 +93,68 @@ export class ThinkingBlockController {
 		private readonly t: TranslateFn,
 	) {}
 
+	private wrapLineSegment(segment: string, width: number): string[] {
+		if (!segment.trim()) return [""];
+		return new this.tuiLib.Text(segment, 0, 0).render(width);
+	}
+
+	private styleBodyLine(line: string): string {
+		return `  ${c.subtle("│")} ${c.italic(c.muted(line))}`;
+	}
+
+	private ensureFullStyledCache(
+		state: ThinkingBlockState,
+		bodyWidth: number,
+		start: number,
+		end: number,
+	): ThinkingWrapCache {
+		let cache = state.wrapCache;
+		if (
+			!cache ||
+			cache.width !== bodyWidth ||
+			cache.baseStart !== start ||
+			cache.committedEnd < start ||
+			cache.committedEnd > end
+		) {
+			cache = {
+				width: bodyWidth,
+				baseStart: start,
+				committedEnd: start,
+				lastEnd: -1,
+				committedStyledLines: [],
+				tailStyledLines: [],
+			};
+			state.wrapCache = cache;
+		}
+		if (cache.lastEnd === end) return cache;
+
+		let segStart = cache.committedEnd;
+		while (true) {
+			const br = findNextLineBreak(state.text, segStart, end);
+			if (!br) break;
+			const seg = state.text.slice(segStart, br.index);
+			for (const ln of this.wrapLineSegment(seg, bodyWidth)) {
+				cache.committedStyledLines.push(this.styleBodyLine(ln));
+			}
+			segStart = br.index + br.len;
+		}
+		cache.committedEnd = segStart;
+
+		const tailSeg = state.text.slice(cache.committedEnd, end);
+		cache.tailStyledLines = this.wrapLineSegment(tailSeg, bodyWidth).map((ln) => this.styleBodyLine(ln));
+		cache.lastEnd = end;
+		return cache;
+	}
+
 	private renderBlockLines(state: ThinkingBlockState, width: number): string[] {
 		const mode = this.getDisplayMode();
-		if (!state.streaming && mode === "hidden" && state.expandedOverride === null) {
-			return [];
-		}
-		if (state.streaming && mode === "hidden") {
+		if (mode === "hidden" && state.expandedOverride === null) {
 			return [];
 		}
 
 		const w = Math.max(20, width);
-		const charCount = trimmedLength(state.text);
+		const bounds = findTrimBounds(state.text);
+		const charCount = bounds.end - bounds.start;
 		const secs =
 			state.startedAt !== null
 				? Math.max(1, Math.round(((state.endedAt ?? Date.now()) - state.startedAt) / 1000))
@@ -100,13 +176,8 @@ export class ThinkingBlockController {
 			return [`  ${c.subtle("◇")} ${c.muted(this.t("thinkingDone"))}${metaSuffix}`];
 		}
 
-		const expanded = state.streaming
-			? true
-			: state.expandedOverride !== null
-				? state.expandedOverride
-				: mode === "expanded";
-
-		if (!expanded) {
+		const isExpanded = state.expandedOverride !== null ? state.expandedOverride : mode === "expanded";
+		if (!state.streaming && !isExpanded) {
 			const hint = c.subtle(`(${this.t("thinkingHiddenHint")})`);
 			return [`  ${c.subtle("▸")} ${c.muted(this.t("thinkingDone"))}${metaSuffix} ${hint}`];
 		}
@@ -115,27 +186,30 @@ export class ThinkingBlockController {
 			? `  ${c.accent("◇")} ${c.muted(this.t("thinking"))}${metaSuffix}`
 			: `  ${c.subtle("▾")} ${c.muted(this.t("thinkingDone"))}${metaSuffix}`;
 
+		if (charCount === 0) return [headerText];
+
 		const bodyWidth = Math.max(12, w - 6);
-		const body = state.streaming
-			? tailSourceLines(
-					state.text,
-					STREAMING_TAIL_SOURCE_LINES,
-					Math.max(STREAMING_TAIL_MIN_CHARS, STREAMING_TAIL_LINES * bodyWidth * 2),
-				)
-			: state.text.trim();
+		if (!state.streaming || isExpanded) {
+			const cache = this.ensureFullStyledCache(state, bodyWidth, bounds.start, bounds.end);
+			return [headerText, ...cache.committedStyledLines, ...cache.tailStyledLines];
+		}
+
+		const body = tailSourceLines(
+			state.text,
+			STREAMING_TAIL_SOURCE_LINES,
+			Math.max(STREAMING_TAIL_MIN_CHARS, STREAMING_TAIL_LINES * bodyWidth * 2),
+		);
 		if (!body) return [headerText];
 		const wrapped = new this.tuiLib.Text(body, 0, 0).render(bodyWidth);
-		const visible =
-			state.streaming && wrapped.length > STREAMING_TAIL_LINES
-				? wrapped.slice(wrapped.length - STREAMING_TAIL_LINES)
-				: wrapped;
+		const truncated = wrapped.length > STREAMING_TAIL_LINES;
+		const visible = truncated ? wrapped.slice(wrapped.length - STREAMING_TAIL_LINES) : wrapped;
 
 		const lines = [headerText];
-		if (state.streaming && wrapped.length > STREAMING_TAIL_LINES) {
+		if (truncated) {
 			lines.push(`  ${c.subtle("│ …")}`);
 		}
 		for (const ln of visible) {
-			lines.push(`  ${c.subtle("│")} ${c.italic(c.muted(ln))}`);
+			lines.push(this.styleBodyLine(ln));
 		}
 		return lines;
 	}
@@ -148,16 +222,19 @@ export class ThinkingBlockController {
 			streaming,
 			cleanedLabel: null,
 			expandedOverride: null,
+			wrapCache: null,
 			spacer: null,
 			component: { invalidate() {}, render: () => [] },
 		};
 
 		const inner: PiComponent = {
-			invalidate() {},
+			invalidate() {
+				state.wrapCache = null;
+			},
 			render: (width: number) => this.renderBlockLines(state, width),
 		};
 		const region = new this.tuiLib.MouseRegion(inner, (ev) => {
-			if (state.streaming || state.cleanedLabel === "stripped") return undefined;
+			if (state.cleanedLabel === "stripped") return undefined;
 			if (ev.type !== "click" || ev.button !== "left") return undefined;
 			const mode = this.getDisplayMode();
 			const curExpanded = state.expandedOverride !== null ? state.expandedOverride : mode === "expanded";
@@ -170,8 +247,7 @@ export class ThinkingBlockController {
 		const spacer: PiComponent = {
 			invalidate() {},
 			render: () => {
-				if (!state.streaming && this.getDisplayMode() === "hidden" && state.expandedOverride === null) return [];
-				if (state.streaming && this.getDisplayMode() === "hidden") return [];
+				if (this.getDisplayMode() === "hidden" && state.expandedOverride === null) return [];
 				return [""];
 			},
 		};
@@ -216,9 +292,10 @@ export class ThinkingBlockController {
 		this.createAndMount(trimmed, false, false);
 	}
 
-	applyGlobalMode(_mode: ThinkingDisplayMode): void {
+	applyGlobalMode(mode: ThinkingDisplayMode): void {
 		for (const block of this.blocks) {
 			block.expandedOverride = null;
+			if (mode === "hidden") block.wrapCache = null;
 		}
 		this.tui.requestRender();
 	}
@@ -238,12 +315,16 @@ export class ThinkingBlockController {
 				match.text = upd.cleanedThinking;
 				match.cleanedLabel = "cleaned";
 			}
+			match.wrapCache = null;
 			match.expandedOverride = null;
 		}
 		this.tui.requestRender();
 	}
 
 	clear(): void {
+		for (const block of this.blocks) {
+			block.wrapCache = null;
+		}
 		this.blocks.length = 0;
 		this.activeBlock = null;
 	}

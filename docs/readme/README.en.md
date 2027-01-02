@@ -24,7 +24,7 @@
 
 <br/>
 
-[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
+[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CI%20VERIFY)](https://github.com/Yabuki0707/Yoop/actions)
 [![License](https://img.shields.io/badge/LICENSE-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](../../LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -39,7 +39,7 @@
 [![🧱 6-Layer Prompts](https://img.shields.io/badge/%F0%9F%A7%B1_6--Layer_Prompts-18181B?style=for-the-badge)](#1-six-layer-hot-reloadable-lego-prompts-prompt)
 [![🧠 Native CoT](https://img.shields.io/badge/%F0%9F%A7%A0_Native_CoT-18181B?style=for-the-badge)](#2-native-language-chain-of-thought--think-clean-protecting-native-purity)
 [![🪝 Hooks](https://img.shields.io/badge/%F0%9F%AA%9D_Hooks-18181B?style=for-the-badge)](#3-deterministic-lifecycle-hooks-hooks)
-[![📦 Release v1.1.0](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.0-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
+[![📦 Release v1.1.1](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.1-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)
 
 <br/>
 
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### Prefer not to use the CLI? Download the Release archive
 
-Go to [**Releases v1.1.0**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0), download `yoop-v1.1.0.zip`, extract it, and double-click **`双击安装-Windows.cmd`** (the Windows one-click installer script inside the archive).
+Go to [**Releases v1.1.1**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1), download `yoop-v1.1.1.zip`, extract it, and double-click **`双击安装-Windows.cmd`** (the Windows one-click installer script inside the archive).
 
 ### Developer / Source Install
 

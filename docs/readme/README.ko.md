@@ -24,7 +24,7 @@
 
 <br/>
 
-[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
+[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CI%20VERIFY)](https://github.com/Yabuki0707/Yoop/actions)
 [![License](https://img.shields.io/badge/LICENSE-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](../../LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -39,7 +39,7 @@
 [![🧱 6계층 프롬프트](https://img.shields.io/badge/%F0%9F%A7%B1_6%EA%B3%84%EC%B8%B5_%ED%94%84%EB%A1%AC%ED%94%84%ED%8A%B8-18181B?style=for-the-badge)](#1-6%EA%B3%84%EC%B8%B5-%EB%A0%88%EA%B3%A0%EC%8B%9D-%ED%95%AB%EB%A6%AC%EB%A1%9C%EB%93%9C-%ED%94%84%EB%A1%AC%ED%94%84%ED%8A%B8-prompt)
 [![🧠 모국어 사고 사슬](https://img.shields.io/badge/%F0%9F%A7%A0_%EB%AA%A8%EA%B5%AD%EC%96%B4_%EC%82%AC%EA%B3%A0_%EC%82%AC%EC%8A%AC-18181B?style=for-the-badge)](#2-%EB%AA%A8%EA%B5%AD%EC%96%B4-%EC%82%AC%EA%B3%A0-%EC%82%AC%EC%8A%AC--think-clean--%EB%AA%A8%EA%B5%AD%EC%96%B4%EC%9D%98-%EC%88%9C%EA%B2%B0-%EC%88%98%ED%98%B8)
 [![🪝 Hooks 훅](https://img.shields.io/badge/%F0%9F%AA%9D_Hooks_%ED%9B%85-18181B?style=for-the-badge)](#3-%EA%B2%B0%EC%A0%95%EB%A1%A0%EC%A0%81-%EC%83%9D%EB%AA%85%EC%A3%BC%EA%B8%B0-%ED%9B%85-hooks)
-[![📦 Release v1.1.0](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.0-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
+[![📦 Release v1.1.1](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.1-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)
 
 <br/>
 
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### 명령줄이 낯설다면? Release 압축 파일을 직접 받으세요
 
-[**Releases v1.1.0**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)에서 `yoop-v1.1.0.zip`을 받아 압축을 푼 뒤, 안에 있는 **`双击安装-Windows.cmd`**(Windows 원클릭 설치 스크립트)를 더블클릭하면 설치가 끝납니다.
+[**Releases v1.1.1**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)에서 `yoop-v1.1.1.zip`을 받아 압축을 푼 뒤, 안에 있는 **`双击安装-Windows.cmd`**(Windows 원클릭 설치 스크립트)를 더블클릭하면 설치가 끝납니다.
 
 ### 개발자 / 소스 코드 직접 설치
 

@@ -24,7 +24,7 @@
 
 <br/>
 
-[![Sürüm](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=S%C3%9CR%C3%9CM)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
+[![Sürüm](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=S%C3%9CR%C3%9CM)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CI%20DO%C4%9ERULAMA)](https://github.com/Yabuki0707/Yoop/actions)
 [![Lisans](https://img.shields.io/badge/L%C4%B0SANS-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](../../LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -39,7 +39,7 @@
 [![🧱 6 Katmanlı İstemler](https://img.shields.io/badge/%F0%9F%A7%B1_6_Katmanl%C4%B1_%C4%B0stemler-18181B?style=for-the-badge)](#1-alt%C4%B1-katmanl%C4%B1-lego-tarz%C4%B1-canl%C4%B1-yenilenen-istemler-prompt)
 [![🧠 Ana Dilde Düşünce](https://img.shields.io/badge/%F0%9F%A7%A0_Ana_Dilde_D%C3%BC%C5%9F%C3%BCnce-18181B?style=for-the-badge)](#2-ana-dilde-d%C3%BC%C5%9F%C3%BCnce-zinciri--think-clean-ile-dilin-safiyetini-koruma)
 [![🪝 Kancalar](https://img.shields.io/badge/%F0%9F%AA%9D_Kancalar-18181B?style=for-the-badge)](#3-belirleyici-ya%C5%9Fam-d%C3%B6ng%C3%BCs%C3%BC-kancalar%C4%B1-hooks)
-[![📦 Release v1.1.0](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.0-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
+[![📦 Release v1.1.1](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.1-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)
 
 <br/>
 
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### Komut satırıyla uğraşmak istemiyor musunuz? Release arşivini indirin
 
-[**Releases v1.1.0**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0) sayfasından `yoop-v1.1.0.zip` dosyasını indirip açın ve içindeki **`双击安装-Windows.cmd`** dosyasına çift tıklayarak kurulumu tamamlayın.
+[**Releases v1.1.1**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1) sayfasından `yoop-v1.1.1.zip` dosyasını indirip açın ve içindeki **`双击安装-Windows.cmd`** dosyasına çift tıklayarak kurulumu tamamlayın.
 
 ### Geliştiriciler / kaynak koddan kurulum
 

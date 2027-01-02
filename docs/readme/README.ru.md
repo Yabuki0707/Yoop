@@ -24,7 +24,7 @@
 
 <br/>
 
-[![Релиз](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=%D0%A0%D0%95%D0%9B%D0%98%D0%97)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
+[![Релиз](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=%D0%A0%D0%95%D0%9B%D0%98%D0%97)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CI%20%D0%9F%D0%A0%D0%9E%D0%92%D0%95%D0%A0%D0%9A%D0%90)](https://github.com/Yabuki0707/Yoop/actions)
 [![Лицензия](https://img.shields.io/badge/%D0%9B%D0%98%D0%A6%D0%95%D0%9D%D0%97%D0%98%D0%AF-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](../../LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -39,7 +39,7 @@
 [![🧱 6-уровневые промпты](https://img.shields.io/badge/%F0%9F%A7%B1_6--%D1%83%D1%80%D0%BE%D0%B2%D0%BD%D0%B5%D0%B2%D1%8B%D0%B5_%D0%BF%D1%80%D0%BE%D0%BC%D0%BF%D1%82%D1%8B-18181B?style=for-the-badge)](#1-%D1%88%D0%B5%D1%81%D1%82%D0%B8%D1%83%D1%80%D0%BE%D0%B2%D0%BD%D0%B5%D0%B2%D1%8B%D0%B5-%D0%BF%D1%80%D0%BE%D0%BC%D0%BF%D1%82%D1%8B-%D1%81-%D0%B3%D0%BE%D1%80%D1%8F%D1%87%D0%B5%D0%B9-%D0%BF%D0%B5%D1%80%D0%B5%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%BE%D0%B9-%D0%BA%D0%B0%D0%BA-%D0%BA%D0%BE%D0%BD%D1%81%D1%82%D1%80%D1%83%D0%BA%D1%82%D0%BE%D1%80-prompt)
 [![🧠 Родное мышление](https://img.shields.io/badge/%F0%9F%A7%A0_%D0%A0%D0%BE%D0%B4%D0%BD%D0%BE%D0%B5_%D0%BC%D1%8B%D1%88%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5-18181B?style=for-the-badge)](#2-%D1%86%D0%B5%D0%BF%D0%BE%D1%87%D0%BA%D0%B0-%D1%80%D0%B0%D1%81%D1%81%D1%83%D0%B6%D0%B4%D0%B5%D0%BD%D0%B8%D0%B9-%D0%BD%D0%B0-%D1%80%D0%BE%D0%B4%D0%BD%D0%BE%D0%BC-%D1%8F%D0%B7%D1%8B%D0%BA%D0%B5--think-clean-%D0%BD%D0%B0-%D1%81%D1%82%D1%80%D0%B0%D0%B6%D0%B5-%D1%87%D0%B8%D1%81%D1%82%D0%BE%D1%82%D1%8B-%D1%80%D0%B5%D1%87%D0%B8)
 [![🪝 Хуки](https://img.shields.io/badge/%F0%9F%AA%9D_%D0%A5%D1%83%D0%BA%D0%B8-18181B?style=for-the-badge)](#3-%D0%B4%D0%B5%D1%82%D0%B5%D1%80%D0%BC%D0%B8%D0%BD%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%BD%D1%8B%D0%B5-%D1%85%D1%83%D0%BA%D0%B8-%D0%B6%D0%B8%D0%B7%D0%BD%D0%B5%D0%BD%D0%BD%D0%BE%D0%B3%D0%BE-%D1%86%D0%B8%D0%BA%D0%BB%D0%B0-hooks)
-[![📦 Release v1.1.0](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.0-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
+[![📦 Release v1.1.1](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.1-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)
 
 <br/>
 
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### Не хотите пользоваться консолью? Скачайте архив релиза
 
-Перейдите в [**Releases v1.1.0**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0), скачайте `yoop-v1.1.0.zip`, распакуйте и просто дважды щёлкните **`双击安装-Windows.cmd`** внутри архива.
+Перейдите в [**Releases v1.1.1**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1), скачайте `yoop-v1.1.1.zip`, распакуйте и просто дважды щёлкните **`双击安装-Windows.cmd`** внутри архива.
 
 ### Для разработчиков / установка из исходников
 

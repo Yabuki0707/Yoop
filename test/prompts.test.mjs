@@ -284,7 +284,7 @@ test("getModelSizeHint uses token matching and does not misreport Gemini/MiniMax
 	assert.ok(hint({ provider: "openai", id: "gpt-4o-mini" }));
 });
 
-test("streaming thinking wraps only a tail window instead of the whole accumulated text", () => {
+test("streaming thinking wraps only a tail window in collapsed mode and wraps incrementally in expanded mode", () => {
 	const captured = [];
 	class FakeText {
 		constructor(text) {
@@ -314,7 +314,7 @@ test("streaming thinking wraps only a tail window instead of the whole accumulat
 			children.length = 0;
 		},
 	};
-	const ctrl = new ThinkingBlockController(tuiLib, tui, transcript, () => "expanded", zhT);
+	const ctrl = new ThinkingBlockController(tuiLib, tui, transcript, () => "collapsed", zhT);
 	ctrl.startStreaming();
 	const lines = Array.from({ length: 1000 }, (_, i) => `思考行-${i}-` + "内容".repeat(20));
 	ctrl.appendDelta(lines.join("\n"));
@@ -322,7 +322,7 @@ test("streaming thinking wraps only a tail window instead of the whole accumulat
 	const rendered = children.flatMap((c) => c.render(80));
 	assert.ok(rendered.some((l) => l.includes("思考行-999")), "tail content must render");
 	assert.ok(captured.length > 0);
-	assert.ok(Math.max(...captured) < 4000, `streaming must not wrap full text, got ${Math.max(...captured)} chars`);
+	assert.ok(Math.max(...captured) < 4000, `collapsed streaming must not wrap full text, got ${Math.max(...captured)} chars`);
 
 	const children2 = [];
 	const transcript2 = {
@@ -333,13 +333,38 @@ test("streaming thinking wraps only a tail window instead of the whole accumulat
 			children2.length = 0;
 		},
 	};
-	const ctrl2 = new ThinkingBlockController(tuiLib, tui, transcript2, () => "expanded", zhT);
+	const ctrl2 = new ThinkingBlockController(tuiLib, tui, transcript2, () => "collapsed", zhT);
 	ctrl2.startStreaming();
 	ctrl2.appendDelta("单行思考" + "长".repeat(20000) + "TAIL");
 	captured.length = 0;
 	const rendered2 = children2.flatMap((c) => c.render(80));
 	assert.ok(rendered2.some((l) => l.includes("TAIL")));
-	assert.ok(Math.max(...captured) <= 2048, `single long line must be windowed, got ${Math.max(...captured)} chars`);
+	assert.ok(Math.max(...captured) <= 2048, `collapsed single long line must be windowed, got ${Math.max(...captured)} chars`);
+
+	const children3 = [];
+	const transcript3 = {
+		addChild(c) {
+			children3.push(c);
+		},
+		clear() {
+			children3.length = 0;
+		},
+	};
+	const ctrl3 = new ThinkingBlockController(tuiLib, tui, transcript3, () => "expanded", zhT);
+	ctrl3.startStreaming();
+	ctrl3.appendDelta(lines.join("\n"));
+	captured.length = 0;
+	const rendered3 = children3.flatMap((c) => c.render(80));
+	assert.ok(rendered3.some((l) => l.includes("思考行-0")), "expanded streaming must render first line");
+	assert.ok(rendered3.some((l) => l.includes("思考行-999")), "expanded streaming must render last line");
+	assert.ok(captured.length > 0);
+	assert.ok(Math.max(...captured) < 4000, `expanded streaming must wrap per line, got ${Math.max(...captured)} chars`);
+	captured.length = 0;
+	ctrl3.appendDelta("新增尾字");
+	const rendered3After = children3.flatMap((c) => c.render(80));
+	assert.ok(rendered3After.some((l) => l.includes("新增尾字")), "appended tail must render");
+	assert.equal(captured.length, 1, "expanded streaming delta must only re-wrap the active tail line");
+	assert.equal(captured[0], lines[lines.length - 1].length + 4, "only active tail line length should be re-wrapped");
 });
 
 test("@ file suggestions cache the index and invalidate on write tool results", async () => {

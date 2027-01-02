@@ -24,7 +24,7 @@
 
 <br/>
 
-[![Rilis](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RILIS)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
+[![Rilis](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RILIS)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CEK%20CI)](https://github.com/Yabuki0707/Yoop/actions)
 [![Lisensi](https://img.shields.io/badge/LISENSI-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](../../LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -39,7 +39,7 @@
 [![🧱 Prompt 6 lapis](https://img.shields.io/badge/%F0%9F%A7%B1_Prompt_6_lapis-18181B?style=for-the-badge)](#1-prompt-lego-6-lapis-hot-reload-prompt)
 [![🧠 Rantai pikir bahasa ibu](https://img.shields.io/badge/%F0%9F%A7%A0_Rantai_pikir_bahasa_ibu-18181B?style=for-the-badge)](#2-rantai-pikir-bahasa-ibu--think-clean-menjaga-kemurnian-bahasa-ibu)
 [![🪝 Hooks](https://img.shields.io/badge/%F0%9F%AA%9D_Hooks-18181B?style=for-the-badge)](#3-hooks-siklus-hidup-deterministik-hooks)
-[![📦 Release v1.1.0](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.0-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
+[![📦 Release v1.1.1](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.1-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)
 
 <br/>
 
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### Kurang nyaman dengan terminal? Unduh arsip Release langsung
 
-Buka [**Releases v1.1.0**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0), unduh `yoop-v1.1.0.zip`, ekstrak, lalu klik dua kali **`双击安装-Windows.cmd`** di dalamnya untuk menyelesaikan pemasangan.
+Buka [**Releases v1.1.1**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1), unduh `yoop-v1.1.1.zip`, ekstrak, lalu klik dua kali **`双击安装-Windows.cmd`** di dalamnya untuk menyelesaikan pemasangan.
 
 ### Pemasangan developer / modifikasi kode sumber
 

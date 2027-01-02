@@ -24,7 +24,7 @@
 
 <br/>
 
-[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
+[![Release](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CI%20VERIFY)](https://github.com/Yabuki0707/Yoop/actions)
 [![License](https://img.shields.io/badge/LICENSE-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](../../LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -39,7 +39,7 @@
 [![🧱 6層プロンプト](https://img.shields.io/badge/%F0%9F%A7%B1_6%E5%B1%A4%E3%83%97%E3%83%AD%E3%83%B3%E3%83%97%E3%83%88-18181B?style=for-the-badge)](#1-6%E5%B1%A4%E3%83%AC%E3%82%B4%E5%BC%8F%E3%83%9B%E3%83%83%E3%83%88%E3%83%AA%E3%83%AD%E3%83%BC%E3%83%89%E3%83%97%E3%83%AD%E3%83%B3%E3%83%97%E3%83%88prompt)
 [![🧠 母語思考チェーン](https://img.shields.io/badge/%F0%9F%A7%A0_%E6%AF%8D%E8%AA%9E%E6%80%9D%E8%80%83%E3%83%81%E3%82%A7%E3%83%BC%E3%83%B3-18181B?style=for-the-badge)](#2-%E6%AF%8D%E8%AA%9E%E6%80%9D%E8%80%83%E3%83%81%E3%82%A7%E3%83%BC%E3%83%B3--think-clean-%E3%81%A7%E6%AF%8D%E8%AA%9E%E3%81%AE%E7%B4%94%E6%BD%94%E3%82%92%E5%AE%88%E3%82%8B)
 [![🪝 Hooks フック](https://img.shields.io/badge/%F0%9F%AA%9D_Hooks_%E3%83%95%E3%83%83%E3%82%AF-18181B?style=for-the-badge)](#3-%E6%B1%BA%E5%AE%9A%E8%AB%96%E7%9A%84%E3%83%A9%E3%82%A4%E3%83%95%E3%82%B5%E3%82%A4%E3%82%AF%E3%83%AB%E3%83%95%E3%83%83%E3%82%AFhooks)
-[![📦 Release v1.1.0](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.0-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
+[![📦 Release v1.1.1](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.1-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)
 
 <br/>
 
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### コマンドラインに不慣れな方は Release の ZIP をどうぞ
 
-[**Releases v1.1.0**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0) から `yoop-v1.1.0.zip` をダウンロードして展開し、中の **`双击安装-Windows.cmd`** をダブルクリックするだけでインストールできます。
+[**Releases v1.1.1**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1) から `yoop-v1.1.1.zip` をダウンロードして展開し、中の **`双击安装-Windows.cmd`** をダブルクリックするだけでインストールできます。
 
 ### 開発者向け／ソースコードからカスタマイズ導入
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${YOOP_VERSION:-v1.1.0}"
+VERSION="${YOOP_VERSION:-v1.1.1}"
 REPO="${YOOP_REPO:-Yabuki0707/Yoop}"
 PI_VERSION="1.5.0"
 PI_MIN_VERSION="1.5.0"

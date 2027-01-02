@@ -24,7 +24,7 @@
 
 <br/>
 
-[![เวอร์ชันล่าสุด](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
+[![เวอร์ชันล่าสุด](https://img.shields.io/github/v/release/Yabuki0707/Yoop?style=for-the-badge&color=F59E0B&label=RELEASE)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)
 [![CI](https://img.shields.io/github/actions/workflow/status/Yabuki0707/Yoop/ci.yml?style=for-the-badge&label=CI%20VERIFY)](https://github.com/Yabuki0707/Yoop/actions)
 [![สัญญาอนุญาต](https://img.shields.io/badge/LICENSE-MITNC--1.1-111827?style=for-the-badge&labelColor=1F2937)](../../LICENSE)
 [![Node](https://img.shields.io/badge/NODE-%3E%3D22.19-22C55E?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -39,7 +39,7 @@
 [![🧱 พรอมต์ 6 ชั้น](https://img.shields.io/badge/%F0%9F%A7%B1_%E0%B8%9E%E0%B8%A3%E0%B8%AD%E0%B8%A1%E0%B8%95%E0%B9%8C_6_%E0%B8%8A%E0%B8%B1%E0%B9%89%E0%B8%99-18181B?style=for-the-badge)](#1-พรอมต์แบบเลโก้-6-ชั้นที่โหลดซ้ำได้ทันที-prompt)
 [![🧠 สายโซ่ความคิดภาษาแม่](https://img.shields.io/badge/%F0%9F%A7%A0_%E0%B8%84%E0%B8%B4%E0%B8%94%E0%B8%94%E0%B9%89%E0%B8%A7%E0%B8%A2%E0%B8%A0%E0%B8%B2%E0%B8%A9%E0%B8%B2%E0%B9%81%E0%B8%A1%E0%B9%88-18181B?style=for-the-badge)](#2-สายโซ่ความคิดภาษาแม่--think-clean-ปกป้องความบริสุทธิ์ของภาษาแม่)
 [![🪝 Hooks](https://img.shields.io/badge/%F0%9F%AA%9D_Hooks-18181B?style=for-the-badge)](#3-hooks-วงจรชีวิตแบบกำหนดผลลัพธ์ได้-hooks)
-[![📦 Release v1.1.0](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.0-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0)
+[![📦 Release v1.1.1](https://img.shields.io/badge/%F0%9F%93%A6_Release_v1.1.1-DC2626?style=for-the-badge)](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1)
 
 <br/>
 
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/Yabuki0707/Yoop/main/install.sh | b
 
 ### ไม่ถนัดคอมมานด์ไลน์? ดาวน์โหลดไฟล์ Release โดยตรง
 
-ไปที่ [**Releases v1.1.0**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.0) ดาวน์โหลด `yoop-v1.1.0.zip` แตกไฟล์แล้วดับเบิลคลิก **`双击安装-Windows.cmd`** ด้านในเพื่อติดตั้งได้ทันที
+ไปที่ [**Releases v1.1.1**](https://github.com/Yabuki0707/Yoop/releases/tag/v1.1.1) ดาวน์โหลด `yoop-v1.1.1.zip` แตกไฟล์แล้วดับเบิลคลิก **`双击安装-Windows.cmd`** ด้านในเพื่อติดตั้งได้ทันที
 
 ### นักพัฒนา / ติดตั้งจากซอร์สโค้ดเพื่อดัดแปลง
 
