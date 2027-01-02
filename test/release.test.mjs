@@ -12,12 +12,12 @@ const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"))
 const {
 	CHECKSUMS_FILENAME,
 	buildPowerShellCompressInvocation,
-	buildTarOwnerArgs,
 	collectReleaseItems,
 	parseChecksumFile,
 	sha256File,
 	verifyChecksum,
 	writeChecksumFile,
+	writeTarGz,
 } = await import("../scripts/release-utils.mjs");
 
 function readTarEntries(tarBuffer) {
@@ -29,8 +29,10 @@ function readTarEntries(tarBuffer) {
 		const header = tarBuffer.subarray(offset, offset + 512);
 		if (header.every((byte) => byte === 0)) break;
 		const size = parseInt(field(offset + 124, 12) || "0", 8) || 0;
+		const prefix = field(offset + 345, 155);
+		const shortName = field(offset, 100);
 		entries.push({
-			name: field(offset, 100),
+			name: prefix ? `${prefix}/${shortName}` : shortName,
 			uid: field(offset + 108, 8),
 			gid: field(offset + 116, 8),
 			uname: field(offset + 265, 32),
@@ -43,9 +45,34 @@ function readTarEntries(tarBuffer) {
 	return entries;
 }
 
-test("tar owner args strip local identity for GNU tar and bsdtar", () => {
-	assert.deepEqual(buildTarOwnerArgs("tar (GNU tar) 1.35"), ["--owner=0", "--group=0", "--numeric-owner"]);
-	assert.deepEqual(buildTarOwnerArgs("bsdtar 3.5.2 - libarchive 3.5.2"), ["--uid", "0", "--gid", "0"]);
+test("writeTarGz writes ustar entries with zeroed ownership and handles long paths", () => {
+	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "yoop-test-tar-"));
+	try {
+		const bundle = "pkg";
+		const root = path.join(tmp, "stage");
+		const longDir = path.join(root, bundle, "a".repeat(60), "b".repeat(60));
+		fs.mkdirSync(longDir, { recursive: true });
+		fs.writeFileSync(path.join(longDir, "deep.txt"), "deep", "utf8");
+		const script = path.join(root, bundle, "run.sh");
+		fs.writeFileSync(script, "#!/bin/sh\necho hi\n", "utf8");
+		const tgz = path.join(tmp, "out.tar.gz");
+		writeTarGz(root, bundle, tgz);
+		const entries = readTarEntries(zlib.gunzipSync(fs.readFileSync(tgz)));
+		const names = entries.map((e) => e.name);
+		assert.ok(names.includes(`${bundle}/`));
+		assert.ok(names.includes(`${bundle}/${"a".repeat(60)}/${"b".repeat(60)}/deep.txt`), "long path must round-trip");
+		assert.ok(names.includes(`${bundle}/run.sh`));
+		for (const entry of entries) {
+			assert.equal(entry.uname, "");
+			assert.equal(entry.gname, "");
+			assert.equal(Number(entry.uid), 0);
+			assert.equal(Number(entry.gid), 0);
+		}
+		const listing = execFileSync("tar", ["-tzf", "out.tar.gz"], { cwd: tmp, encoding: "utf8" });
+		assert.ok(listing.includes(`${bundle}/${"a".repeat(60)}/${"b".repeat(60)}/deep.txt`), listing);
+	} finally {
+		fs.rmSync(tmp, { recursive: true, force: true });
+	}
 });
 
 test("release items derive from package.json files[] plus package.json", () => {

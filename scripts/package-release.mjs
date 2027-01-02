@@ -5,10 +5,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
 	buildPowerShellCompressInvocation,
-	buildTarOwnerArgs,
 	CHECKSUMS_FILENAME,
 	collectReleaseItems,
 	writeChecksumFile,
+	writeTarGz,
 } from "./release-utils.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -63,11 +63,7 @@ if (process.platform === "win32") {
 	execFileSync("zip", ["-rq", zipPath, bundleName], { cwd: stageRoot, stdio: "inherit" });
 }
 
-const tarVersion = execFileSync("tar", ["--version"], { encoding: "utf8" });
-execFileSync("tar", [...buildTarOwnerArgs(tarVersion), "-czf", `../${bundleName}.tar.gz`, bundleName], {
-	cwd: stageRoot,
-	stdio: "inherit",
-});
+writeTarGz(stageRoot, bundleName, tgzPath);
 fs.rmSync(stageRoot, { recursive: true, force: true });
 
 const checksumsPath = path.join(outDir, CHECKSUMS_FILENAME);
