@@ -41,7 +41,8 @@ export function verifyChecksum(filePath, expectedHex) {
 
 export function buildTarOwnerArgs(tarVersion) {
 	if (/GNU tar/i.test(tarVersion)) return ["--owner=0", "--group=0", "--numeric-owner"];
-	return ["--uid", "0", "--gid", "0", "--uname", "", "--gname", ""];
+	// bsdtar 仅数值归零即可，username/groupname 不写入；空字符串参数在部分 Windows 版 bsdtar 上会崩溃
+	return ["--uid", "0", "--gid", "0"];
 }
 
 export function buildPowerShellCompressInvocation(stageDir, zipPath) {

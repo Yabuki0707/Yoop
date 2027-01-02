@@ -45,16 +45,7 @@ function readTarEntries(tarBuffer) {
 
 test("tar owner args strip local identity for GNU tar and bsdtar", () => {
 	assert.deepEqual(buildTarOwnerArgs("tar (GNU tar) 1.35"), ["--owner=0", "--group=0", "--numeric-owner"]);
-	assert.deepEqual(buildTarOwnerArgs("bsdtar 3.5.2 - libarchive 3.5.2"), [
-		"--uid",
-		"0",
-		"--gid",
-		"0",
-		"--uname",
-		"",
-		"--gname",
-		"",
-	]);
+	assert.deepEqual(buildTarOwnerArgs("bsdtar 3.5.2 - libarchive 3.5.2"), ["--uid", "0", "--gid", "0"]);
 });
 
 test("release items derive from package.json files[] plus package.json", () => {
